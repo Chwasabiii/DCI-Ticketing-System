@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { buildTicketRequesterSnapshot } from "@/lib/ticket-workstation";
 import { calculateTicketPriority } from "@/lib/utils";
 import { getSiteOrigin } from "@/lib/site-url";
 import { sendTicketInProgressEmail } from "@/lib/ticket-email";
 import type {
   Comment,
+  AgentAvailabilityStatus,
   EmployeeRole,
   TicketImpact,
   TicketStatus,
@@ -71,6 +73,20 @@ async function getActiveTicketActor(supabase: Awaited<ReturnType<typeof createCl
   return { profile, roles } as const;
 }
 
+async function getStaffMutationContext() {
+  const supabase = await createClient();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) return { ok: false as const, error: "Sign in as a service provider or administrator to manage assets." };
+  const actor = await getActiveTicketActor(supabase, user.id);
+  if (actor.error) return { ok: false as const, error: actor.error };
+  if (actor.profile.user_side === "client") return { ok: false as const, error: "Only service providers and administrators can manage assets." };
+  try {
+    return { ok: true as const, adminClient: createAdminClient() };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Asset management is not configured." };
+  }
+}
+
 async function hasCcgWorkflowRole(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data, error } = await supabase.from("user_roles").select("roles(name)").eq("user_id", userId);
   if (error) return false;
@@ -114,6 +130,10 @@ export async function signIn(_: unknown, formData: FormData) {
       await supabase.auth.signOut();
       return { error: "This account is archived. Contact an administrator to restore access." };
     }
+    const { data: account } = await supabase.from("profiles").select("user_side").eq("id", user.id).maybeSingle();
+    if (account?.user_side === "employee") {
+      await supabase.rpc("agent_login");
+    }
   }
 
   redirect("/dashboard");
@@ -121,6 +141,7 @@ export async function signIn(_: unknown, formData: FormData) {
 
 export async function signOut() {
   const supabase = await createClient();
+  await supabase.rpc("agent_logout");
   await supabase.auth.signOut();
   redirect("/login");
 }
@@ -140,6 +161,52 @@ export async function updateOwnDisplayName(formData: FormData) {
   revalidatePath("/settings");
   revalidatePath("/dashboard");
   revalidatePath("/tickets");
+  return { success: true };
+}
+
+export async function updateOwnRequesterDepartment(formData: FormData) {
+  const departmentIdValue = value(formData, "requester_department_id");
+  if (!departmentIdValue || !/^\d+$/.test(departmentIdValue)) {
+    return { error: "Choose an active requester department." };
+  }
+  const departmentId = Number(departmentIdValue);
+  if (!Number.isSafeInteger(departmentId)) return { error: "Choose a valid requester department." };
+
+  const supabase = await createClient();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) return { error: "Sign in to update your requester department." };
+
+  const { data: profile, error: profileError } = await supabase.from("profiles")
+    .select("user_side, status").eq("id", user.id).maybeSingle();
+  if (profileError || !profile || profile.status !== "active" || profile.user_side !== "client") {
+    return { error: "Only active requesters can update their own department." };
+  }
+
+  const { data: department, error: departmentError } = await supabase.from("requester_departments")
+    .select("id").eq("id", departmentId).eq("is_active", true).maybeSingle();
+  if (departmentError || !department) return { error: "Choose an active requester department." };
+
+  let adminClient;
+  try {
+    adminClient = createAdminClient();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Profile updates are not configured." };
+  }
+
+  const { data: updatedProfile, error: updateError } = await adminClient.from("profiles")
+    .update({ requester_department_id: departmentId })
+    .eq("id", user.id)
+    .eq("user_side", "client")
+    .eq("status", "active")
+    .select("id")
+    .maybeSingle();
+  if (updateError) return { error: `Could not update your requester department: ${updateError.message}` };
+  if (!updatedProfile) return { error: "Your requester profile changed. Refresh the page and try again." };
+
+  revalidatePath("/settings");
+  revalidatePath("/dashboard");
+  revalidatePath("/tickets");
+  revalidatePath("/tickets/new");
   return { success: true };
 }
 
@@ -183,6 +250,19 @@ export async function inviteUser(formData: FormData) {
 
   if (!fullName || !email || !userSide) {
     return { error: "Enter a name, email, and valid account type." };
+  }
+
+  const requestedDepartmentId = value(formData, "requester_department_id");
+  const requesterDepartmentId = userSide === "client" && requestedDepartmentId && /^\d+$/.test(requestedDepartmentId)
+    ? Number(requestedDepartmentId)
+    : null;
+  if (userSide === "client" && !requesterDepartmentId) {
+    return { error: "Choose a requester department for this end user." };
+  }
+  if (requesterDepartmentId) {
+    const { data: department, error: departmentError } = await supabase.from("requester_departments")
+      .select("id").eq("id", requesterDepartmentId).eq("is_active", true).maybeSingle();
+    if (departmentError || !department) return { error: "Choose an active requester department." };
   }
 
   const requestedTeamId = value(formData, "service_team_id");
@@ -247,6 +327,7 @@ export async function inviteUser(formData: FormData) {
       email,
       user_side: userSide,
       service_team_id: serviceTeamId,
+      requester_department_id: requesterDepartmentId,
       status: "active",
       invitation_pending: true
     })
@@ -415,6 +496,19 @@ export async function updateManagedUser(formData: FormData) {
     return { error: "You cannot remove your own administrator access." };
   }
 
+  const requestedDepartmentId = value(formData, "requester_department_id");
+  const requesterDepartmentId = userSide === "client" && requestedDepartmentId && /^\d+$/.test(requestedDepartmentId)
+    ? Number(requestedDepartmentId)
+    : null;
+  if (userSide === "client" && !requesterDepartmentId) {
+    return { error: "Choose a requester department for this end user." };
+  }
+  if (requesterDepartmentId) {
+    const { data: department, error } = await context.adminClient.from("requester_departments")
+      .select("id").eq("id", requesterDepartmentId).eq("is_active", true).maybeSingle();
+    if (error || !department) return { error: "Choose an active requester department." };
+  }
+
   const { data: target, error: targetError } = await context.adminClient
     .from("profiles")
     .select("id, user_side, status")
@@ -475,7 +569,7 @@ export async function updateManagedUser(formData: FormData) {
 
   const { error: profileError } = await context.adminClient
     .from("profiles")
-    .update({ user_side: userSide, service_team_id: serviceTeamId })
+    .update({ user_side: userSide, service_team_id: serviceTeamId, requester_department_id: requesterDepartmentId })
     .eq("id", userId);
   if (profileError) return { error: `Could not update account type: ${profileError.message}` };
 
@@ -490,6 +584,8 @@ export async function updateManagedUser(formData: FormData) {
 
   revalidatePath("/admin/users");
   revalidatePath("/dashboard");
+  revalidatePath("/settings");
+  revalidatePath("/tickets/new");
   return { success: "Account details updated." };
 }
 
@@ -550,7 +646,7 @@ export async function createTicket(formData: FormData) {
 
   const { data: requesterProfile, error: profileError } = await supabase
     .from("profiles")
-    .select("status, user_side")
+    .select("status, user_side, requester_department_id")
     .eq("id", user.id)
     .maybeSingle();
   if (profileError) {
@@ -566,6 +662,14 @@ export async function createTicket(formData: FormData) {
   }
   if (requesterProfile.user_side !== "client") {
     return { error: "Only end users can submit support tickets." };
+  }
+  if (!requesterProfile.requester_department_id) {
+    return { error: "Your requester department is not set. Contact an administrator before submitting a ticket." };
+  }
+  const { data: requesterDepartment, error: requesterDepartmentError } = await supabase
+    .from("requester_departments").select("id").eq("id", requesterProfile.requester_department_id).eq("is_active", true).maybeSingle();
+  if (requesterDepartmentError || !requesterDepartment) {
+    return { error: "Your requester department is inactive. Contact an administrator before submitting a ticket." };
   }
 
   const { data: currentSide, error: currentSideError } =
@@ -606,6 +710,8 @@ export async function createTicket(formData: FormData) {
   const requestedCategory = value(formData, "service_category") ?? "";
   const serviceCategories = ["hardware", "software", "network", "microsoft", "security", "other_services"] as const;
   const serviceCategory = serviceCategories.find((option) => option === requestedCategory);
+  const assetIdInput = value(formData, "asset_id");
+  const locationSnapshotInput = value(formData, "location_snapshot")?.trim() ?? "";
   const impacts: TicketImpact[] = ["low", "medium", "high"];
   const urgencies: TicketUrgency[] = ["low", "medium", "high"];
   const impact = impacts.find((option) => option === value(formData, "impact"));
@@ -619,6 +725,8 @@ export async function createTicket(formData: FormData) {
   }
   if (!requestType) return { error: "Choose a valid request type." };
   if (!serviceCategory) return { error: "Choose a valid service category." };
+  if (assetIdInput && !/^\d+$/.test(assetIdInput)) return { error: "Choose a valid asset." };
+  if (locationSnapshotInput.length > 160) return { error: "Keep the cubicle or location to 160 characters or fewer." };
   if (!impact || !urgency) return { error: "Choose a valid impact and urgency." };
   const needsPriorityReview = impact === "high" || urgency === "high";
   const effectiveImpact: TicketImpact = needsPriorityReview ? "medium" : impact;
@@ -641,7 +749,28 @@ export async function createTicket(formData: FormData) {
     || (ccgRequestTypes.includes("unit_rate") && !["whole_boq", "per_material"].includes(ccgRequestScope ?? ""))
     || (!ccgRequestTypes.includes("unit_rate") && ccgRequestScope !== null)
   )) return { error: "Select one or more CCG request types and choose the unit-rate scope if applicable." };
+  if (serviceTeam.slug === "cost-control" && (assetIdInput || locationSnapshotInput)) {
+    return { error: "Asset and location details are only available for IT Support requests." };
+  }
+  let selectedAssetId: number | null = null;
+  let selectedAssetLocation: string | null = null;
+  if (assetIdInput) {
+    selectedAssetId = Number(assetIdInput);
+    if (!Number.isSafeInteger(selectedAssetId)) return { error: "Choose a valid asset." };
+    const { data: selectedAsset, error: assetError } = await supabase.from("assets")
+      .select("id, assigned_to, status, cubicle_or_location").eq("id", selectedAssetId).maybeSingle();
+    if (assetError || !selectedAsset || (selectedAsset.assigned_to && selectedAsset.assigned_to !== user.id)) {
+      return { error: "Choose an asset assigned to you or available as shared equipment." };
+    }
+    if (selectedAsset.status !== "active") return { error: "Choose an active asset." };
+    selectedAssetLocation = selectedAsset.cubicle_or_location;
+  }
 
+  const requesterSnapshot = buildTicketRequesterSnapshot(
+    requesterProfile.requester_department_id,
+    locationSnapshotInput,
+    selectedAssetLocation
+  );
   const { data: ticket, error } = await supabase
     .from("tickets")
     .insert({
@@ -651,6 +780,8 @@ export async function createTicket(formData: FormData) {
       service_team_id: serviceTeam.id,
       request_type: requestType,
       service_category: serviceCategory,
+      asset_id: selectedAssetId,
+      ...requesterSnapshot,
       ccg_request_type: serviceTeam.slug === "cost-control" ? ccgRequestType : null,
       ccg_request_types: serviceTeam.slug === "cost-control" ? ccgRequestTypes : [],
       // The database policy requires a scope whenever Unit rate is selected,
@@ -987,11 +1118,8 @@ export async function updateTicketStatus(formData: FormData) {
       return { error: "Complete the vendor follow-up or record why the vendor could not provide a suitable response." };
     }
   }
-  if (status === "resolved" && ticketForResolution.ccg_request_type && !resolutionNotes?.trim()) {
-    return { error: "Record the CCG response in the resolution summary before submitting it." };
-  }
-  if (status === "resolved" && ticketForResolution.request_type === "incident_report" && !resolutionNotes) {
-    return { error: "Document the root cause and resolution before completing an incident report." };
+  if (status === "resolved" && (!resolutionNotes || resolutionNotes.length < 10 || resolutionNotes.length > 5000)) {
+    return { error: "Document the root cause and fix in a resolution note (10–5,000 characters) before resolving this ticket." };
   }
 
   const update: {
@@ -1274,6 +1402,75 @@ export async function claimTeamTicket(formData: FormData) {
   revalidatePath("/cost-control");
   revalidatePath("/performance");
   return { success: "Ticket assigned to you." };
+}
+
+export async function assignAttentionTicket(formData: FormData) {
+  const context = await getAdminMutationContext();
+  if ("error" in context) return { error: context.error };
+  const supabase = await createClient();
+  const ticketId = value(formData, "ticket_id");
+  const agentId = value(formData, "agent_id");
+  if (!ticketId || !/^\d+$/.test(ticketId) || !Number.isSafeInteger(Number(ticketId)) || !isUuid(agentId)) {
+    return { error: "Choose a valid ticket and available provider." };
+  }
+  const { data: ticket, error: ticketError } = await supabase.from("tickets")
+    .select("id, service_team_id, assigned_to, status, ccg_request_type")
+    .eq("id", Number(ticketId)).maybeSingle();
+  if (ticketError || !ticket) return { error: ticketError?.message ?? "Ticket not found." };
+  if (["resolved", "closed", "rejected"].includes(ticket.status)) return { error: "Completed tickets cannot be assigned from this list." };
+  const [{ data: agent }, { data: availability }, { data: config }, { count: workload }] = await Promise.all([
+    context.adminClient.from("profiles").select("id, service_team_id")
+      .eq("id", agentId).eq("user_side", "employee").eq("status", "active").maybeSingle(),
+    context.adminClient.from("agent_availability").select("status,last_seen_at")
+      .eq("user_id", agentId).maybeSingle(),
+    context.adminClient.from("ticket_automation_config").select("max_open_tickets").eq("id", true).maybeSingle(),
+    context.adminClient.from("tickets").select("id", { count: "exact", head: true })
+      .eq("assigned_to", agentId).not("status", "in", "(resolved,closed,rejected)")
+  ]);
+  if (!agent || agent.service_team_id !== ticket.service_team_id) return { error: "Choose an active provider from this ticket's service team." };
+  if (ticket.ccg_request_type && !(await hasCcgWorkflowRole(context.adminClient, agentId))) {
+    return { error: "Choose an active CCG Personnel member or Coordinator for this ticket." };
+  }
+  if (availability?.status !== "available" || !availability.last_seen_at || Date.parse(availability.last_seen_at) < Date.now() - 3 * 60_000) {
+    return { error: "That provider is no longer online and available." };
+  }
+  if ((workload ?? 0) >= (config?.max_open_tickets ?? 10)) return { error: "That provider is already at their workload limit." };
+
+  const nextStatus = ["open", "under_review"].includes(ticket.status) && !ticket.ccg_request_type ? "assigned" : ticket.status;
+  const { data: updated, error: updateError } = await supabase.from("tickets")
+    .update({ assigned_to: agentId, status: nextStatus })
+    .eq("id", Number(ticketId)).select("id").maybeSingle();
+  if (updateError || !updated) return { error: updateError?.message ?? "The ticket could not be assigned." };
+  const { error: auditError } = await context.adminClient.from("ticket_reassignments").insert({
+    ticket_id: Number(ticketId), from_agent_id: ticket.assigned_to, to_agent_id: agentId,
+    reason: "Assigned by an administrator from the needs-attention list."
+  });
+  if (auditError) return { error: `Ticket assigned, but the assignment history could not be recorded: ${auditError.message}` };
+  revalidatePath("/dashboard"); revalidatePath("/inbox"); revalidatePath("/tickets"); revalidatePath(`/tickets/${ticketId}`);
+  return { success: "Ticket assigned." };
+}
+
+export async function setAgentAvailabilityForAdmin(formData: FormData) {
+  const context = await getAdminMutationContext();
+  if ("error" in context) return { error: context.error };
+  const agentId = value(formData, "agent_id");
+  const requested = value(formData, "status") as AgentAvailabilityStatus | null;
+  if (!isUuid(agentId) || (requested !== "available" && requested !== "offline")) {
+    return { error: "Choose a valid provider and availability status." };
+  }
+  const { data: agent } = await context.adminClient.from("profiles").select("id")
+    .eq("id", agentId).eq("user_side", "employee").eq("status", "active").maybeSingle();
+  if (!agent) return { error: "Choose an active service provider." };
+  const { count: workload } = await context.adminClient.from("tickets").select("id", { count: "exact", head: true })
+    .eq("assigned_to", agentId).not("status", "in", "(resolved,closed,rejected)");
+  const { data: config } = await context.adminClient.from("ticket_automation_config").select("max_open_tickets").eq("id", true).maybeSingle();
+  if (requested === "available" && (workload ?? 0) >= (config?.max_open_tickets ?? 10)) return { error: "This provider has reached the configured workload limit and cannot be marked Available." };
+  const { error } = await context.adminClient.from("agent_availability").upsert({
+    user_id: agentId, status: requested, last_seen_at: new Date().toISOString(), updated_at: new Date().toISOString()
+  });
+  if (error) return { error: `Availability could not be updated: ${error.message}` };
+  revalidatePath("/dashboard");
+  return { success: "Availability updated." };
 }
 
 export async function bulkUpdateTickets(formData: FormData) {
@@ -1746,4 +1943,158 @@ export async function deleteFaq(formData: FormData) {
   revalidatePath("/faqs");
   revalidatePath("/admin/faqs");
   return { success: "FAQ deleted." };
+}
+
+export async function setAgentAvailability(formData: FormData) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Sign in to update availability." };
+  const actor = await getActiveTicketActor(supabase, user.id);
+  if (actor.error || actor.profile.user_side !== "employee") return { error: actor.error ?? "Only service providers can update availability." };
+  const requested = value(formData, "status");
+  if (requested) return { error: "Online status is managed automatically when you sign in and out." };
+  const { data, error } = await supabase.rpc("set_agent_availability", { p_status: null });
+  if (error) return { error: `Availability could not be updated: ${error.message}` };
+  revalidatePath("/dashboard");
+  revalidatePath("/inbox");
+  revalidatePath("/tickets");
+  revalidatePath("/workload");
+  return { success: data as string };
+}
+
+export async function saveAsset(formData: FormData) {
+  const context = await getStaffMutationContext();
+  if (!context.ok) return { error: context.error };
+  const propertyNumber = value(formData, "property_number");
+  const name = value(formData, "name");
+  const description = value(formData, "description");
+  const purchased = value(formData, "date_purchased");
+  const assigned = value(formData, "assigned_to");
+  const assetType = value(formData, "asset_type") ?? "other";
+  const brand = value(formData, "brand");
+  const model = value(formData, "model");
+  const location = value(formData, "cubicle_or_location");
+  const departmentInput = value(formData, "department_id");
+  const status = value(formData, "status") ?? "active";
+  if (!propertyNumber || propertyNumber.length > 80 || !name || name.length > 200 || (description?.length ?? 0) > 2000
+    || (brand?.length ?? 0) > 120 || (model?.length ?? 0) > 120 || (location?.length ?? 0) > 160) {
+    return { error: "Enter a property number and name; keep descriptions under 2,000 characters and brand, model, and location under 160 characters." };
+  }
+  if (purchased && !/^\d{4}-\d{2}-\d{2}$/.test(purchased)) return { error: "Enter a valid purchase date." };
+  if (status !== "active" && status !== "maintenance" && status !== "retired") return { error: "Choose a valid asset status." };
+  if (!["pc", "laptop", "printer", "monitor", "peripheral", "other"].includes(assetType)) return { error: "Choose a valid asset type." };
+  if (assigned && !isUuid(assigned)) return { error: "Choose a valid user." };
+  if (departmentInput && !/^\d+$/.test(departmentInput)) return { error: "Choose a valid requester department." };
+  const assetId = value(formData, "asset_id");
+  if (assetId && !/^\d+$/.test(assetId)) return { error: "Choose a valid asset to update." };
+  if (assigned) {
+    const { data: assignedUser, error } = await context.adminClient.from("profiles").select("id").eq("id", assigned).eq("user_side", "client").eq("status", "active").maybeSingle();
+    if (error || !assignedUser) return { error: "Assets can only be assigned to active end-user accounts." };
+  }
+  const departmentId = departmentInput ? Number(departmentInput) : null;
+  if (departmentId) {
+    const { data: department, error } = await context.adminClient.from("requester_departments")
+      .select("id").eq("id", departmentId).eq("is_active", true).maybeSingle();
+    if (error || !department) return { error: "Choose an active requester department for this asset." };
+  }
+  if (purchased && (!Number.isFinite(Date.parse(`${purchased}T00:00:00Z`)) || new Date(`${purchased}T00:00:00Z`).toISOString().slice(0, 10) !== purchased)) return { error: "Enter a valid purchase date." };
+  const payload = {
+    property_number: propertyNumber,
+    name,
+    description,
+    asset_type: assetType,
+    brand,
+    model,
+    date_purchased: purchased,
+    assigned_to: assigned,
+    cubicle_or_location: location,
+    department_id: departmentId,
+    status,
+    updated_at: new Date().toISOString()
+  };
+  const query = assetId && /^\d+$/.test(assetId)
+    ? context.adminClient.from("assets").update(payload).eq("id", Number(assetId))
+    : context.adminClient.from("assets").insert(payload);
+  const { error } = await query;
+  if (error) return { error: `Asset could not be saved: ${error.message}` };
+  revalidatePath("/admin/users");
+  revalidatePath("/assets");
+  return { success: "Asset saved." };
+}
+
+export async function saveRequesterDepartment(formData: FormData) {
+  const context = await getAdminMutationContext();
+  if (context.error || !context.adminClient) return { error: context.error ?? "Administrator access is unavailable." };
+  const name = value(formData, "name");
+  const code = value(formData, "code");
+  const departmentId = value(formData, "department_id");
+  const activeValue = value(formData, "is_active") ?? "true";
+  if (!name || name.length > 120) return { error: "Enter a requester department name up to 120 characters." };
+  if (code && !/^[a-zA-Z0-9_-]{1,30}$/.test(code)) return { error: "Department codes may contain only letters, numbers, underscores, and hyphens (up to 30 characters)." };
+  if (activeValue !== "true" && activeValue !== "false") return { error: "Choose whether this department is active." };
+  if (departmentId && !/^\d+$/.test(departmentId)) return { error: "Choose a valid requester department to update." };
+
+  const payload = {
+    name,
+    code: code?.toUpperCase() ?? null,
+    is_active: activeValue === "true",
+    updated_at: new Date().toISOString()
+  };
+  const result = departmentId
+    ? await context.adminClient.from("requester_departments").update(payload).eq("id", Number(departmentId))
+    : await context.adminClient.from("requester_departments").insert(payload);
+  if (result.error) return { error: `Requester department could not be saved: ${result.error.message}` };
+  revalidatePath("/admin/users");
+  revalidatePath("/dashboard");
+  revalidatePath("/settings");
+  revalidatePath("/tickets/new");
+  return { success: "Requester department saved." };
+}
+
+export async function updateTicketAutomationConfig(formData: FormData) {
+  const context = await getAdminMutationContext();
+  if ("error" in context) return { error: context.error };
+  const maxOpen = Number(value(formData, "max_open_tickets"));
+  const repeatThreshold = Number(value(formData, "repeat_threshold"));
+  const repeatMatchWindowDays = Number(value(formData, "repeat_match_window_days"));
+  const firstResponseHours = Number(value(formData, "first_response_hours"));
+  const averageResolutionHours = Number(value(formData, "average_resolution_hours"));
+  const slaCompliancePercent = Number(value(formData, "sla_compliance_percent"));
+  const overdueTarget = Number(value(formData, "overdue_count"));
+  const repeatPercent = Number(value(formData, "repeat_percent"));
+  const ticketsPerAgent = Number(value(formData, "tickets_per_agent"));
+  const backlogTarget = Number(value(formData, "backlog_count"));
+  if (!Number.isInteger(maxOpen) || maxOpen < 1 || maxOpen > 1000 || !Number.isInteger(repeatThreshold) || repeatThreshold < 2 || repeatThreshold > 100
+    || !Number.isInteger(repeatMatchWindowDays) || repeatMatchWindowDays < 1 || repeatMatchWindowDays > 365) {
+    return { error: "Enter valid workload, repeat threshold, and repeat matching window (1–365 days)." };
+  }
+  if (!Number.isFinite(firstResponseHours) || firstResponseHours <= 0 || firstResponseHours > 10000
+    || !Number.isFinite(averageResolutionHours) || averageResolutionHours <= 0 || averageResolutionHours > 10000
+    || !Number.isFinite(slaCompliancePercent) || slaCompliancePercent < 0 || slaCompliancePercent > 100
+    || !Number.isInteger(overdueTarget) || overdueTarget < 0
+    || !Number.isFinite(repeatPercent) || repeatPercent < 0 || repeatPercent > 100
+    || !Number.isFinite(ticketsPerAgent) || ticketsPerAgent < 0 || ticketsPerAgent > 10000
+    || !Number.isInteger(backlogTarget) || backlogTarget < 0) {
+    return { error: "Enter valid KPI targets: positive response/resolution hours, percentages from 0–100, and non-negative ticket counts." };
+  }
+  const { error } = await context.adminClient.from("ticket_automation_config").update({
+    max_open_tickets: maxOpen,
+    repeat_threshold: repeatThreshold,
+    repeat_match_window_days: repeatMatchWindowDays,
+    updated_at: new Date().toISOString()
+  }).eq("id", true);
+  if (error) return { error: `Settings could not be saved: ${error.message}` };
+  const { error: targetError } = await context.adminClient.from("ticket_kpi_targets").update({
+    first_response_hours: firstResponseHours,
+    average_resolution_hours: averageResolutionHours,
+    sla_compliance_rate: slaCompliancePercent / 100,
+    overdue_count: overdueTarget,
+    repeat_rate: repeatPercent / 100,
+    tickets_per_agent: ticketsPerAgent,
+    backlog_count: backlogTarget,
+    updated_at: new Date().toISOString()
+  }).eq("id", true);
+  if (targetError) return { error: `Automation settings saved, but KPI targets could not be saved: ${targetError.message}` };
+  revalidatePath("/admin/users");
+  return { success: "Automation settings saved." };
 }

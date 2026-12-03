@@ -164,12 +164,13 @@ export function BulkUserImport() {
   function downloadErrorRows() {
     const invalidRows = rows.filter((row) => row.status !== "ready");
     downloadCsv("bulk-user-import-errors.csv", [
-      ["row", "email", "full_name", "role", "department", "provider_roles", "errors"],
+      ["row", "email", "full_name", "role", "requester_department", "department", "provider_roles", "errors"],
       ...invalidRows.map((row) => [
         row.rowNumber,
         row.email,
         row.full_name,
         row.role,
+        row.requester_department,
         row.department,
         row.provider_roles,
         row.errors.join(" ")
@@ -199,7 +200,7 @@ export function BulkUserImport() {
           <div>
             <h2 id="upload-users-title" className="text-base font-semibold text-slate-900">Upload a file</h2>
             <p className="mt-1 text-sm text-slate-600">Use an .xlsx or .csv file. Maximum 2 MB and 500 user rows.</p>
-            <p className="mt-1 text-sm text-slate-600">Service providers need a department and provider role. Separate multiple provider roles with semicolons; leave both blank for other account types.</p>
+            <p className="mt-1 text-sm text-slate-600">End users need a requester department. Service providers need a service team and provider role. These department fields are separate; leave fields that do not apply blank.</p>
           </div>
           <Link href="/admin/users/import/template" className="focus-ring inline-flex min-h-9 items-center rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
             Download template
@@ -240,7 +241,7 @@ export function BulkUserImport() {
           <div className="overflow-x-auto rounded-md border border-slate-200">
             <table className="min-w-[900px] w-full border-collapse text-left text-sm">
               <thead className="bg-slate-50 text-xs font-semibold text-slate-700">
-                <tr>{["Row", "Email", "Name", "Role", "Department", "Status", "Details"].map((heading) => <th key={heading} scope="col" className="px-3 py-2.5">{heading}</th>)}</tr>
+                <tr>{["Row", "Email", "Name", "Role", "Requester department", "Service team", "Status", "Details"].map((heading) => <th key={heading} scope="col" className="px-3 py-2.5">{heading}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((row) => (
@@ -249,6 +250,7 @@ export function BulkUserImport() {
                     <td className="px-3 py-2.5">{row.email || "—"}</td>
                     <td className="px-3 py-2.5">{row.full_name || "—"}</td>
                     <td className="px-3 py-2.5">{row.role || "—"}{row.provider_roles && <span className="block text-xs text-slate-600">{row.provider_roles}</span>}</td>
+                    <td className="px-3 py-2.5">{row.requester_department || "—"}</td>
                     <td className="px-3 py-2.5">{row.department || "—"}</td>
                     <td className="px-3 py-2.5"><Badge value={row.status === "ready" ? "Ready" : row.status === "already_exists" ? "Already exists" : "Error"} /></td>
                     <td className="max-w-80 px-3 py-2.5 text-slate-700">{row.errors.join(" ") || "—"}</td>

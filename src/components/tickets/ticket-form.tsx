@@ -7,15 +7,15 @@ import { Paperclip, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 import { PriorityMatrixGuide } from "@/components/tickets/priority-matrix-guide";
-import { calculateTicketPriority } from "@/lib/utils";
-import { createTicket } from "@/lib/actions";
+import { calculateTicketPriority, formatDate } from "@/lib/utils";
+import { createTicket, updateTicketStatus } from "@/lib/actions";
 import {
   ACCEPTED_TICKET_ATTACHMENT_TYPES,
   MAX_TICKET_ATTACHMENT_SIZE,
   MAX_TICKET_ATTACHMENTS,
   uploadTicketAttachments
 } from "@/lib/attachments";
-import type { RequestType, ServiceCategory, SimilarTicket, TicketImpact, TicketUrgency } from "@/lib/types";
+import type { Asset, RequestType, ServiceCategory, SimilarResolvedTicket, SimilarTicket, TicketImpact, TicketUrgency } from "@/lib/types";
 import { deleteTicketDraft, readTicketDrafts, saveTicketDraft, type TicketDraft } from "@/lib/ticket-drafts";
 
 const serviceCategories: Array<{ value: ServiceCategory; label: string }> = [
@@ -64,7 +64,7 @@ function draftContentKey(draft: TicketDraft | null) {
   });
 }
 
-export function TicketForm({ teamSlug = "it-support" }: { teamSlug?: string }) {
+export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetId = "", initialLocation = "" }: { teamSlug?: string; assets?: Asset[]; initialAssetId?: string; initialLocation?: string }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -77,7 +77,14 @@ export function TicketForm({ teamSlug = "it-support" }: { teamSlug?: string }) {
   const [titleText, setTitleText] = useState("");
   const [descriptionText, setDescriptionText] = useState("");
   const [similarTickets, setSimilarTickets] = useState<SimilarTicket[]>([]);
+  const [similarResolvedTickets, setSimilarResolvedTickets] = useState<SimilarResolvedTicket[]>([]);
+  const [acknowledgedRepeatId, setAcknowledgedRepeatId] = useState<string | null>(null);
   const [checkingSimilar, setCheckingSimilar] = useState(false);
+  const [assetId, setAssetId] = useState(initialAssetId);
+  const [locationSnapshot, setLocationSnapshot] = useState(initialLocation);
+  const [reopenSimilarId, setReopenSimilarId] = useState<string | null>(null);
+  const [reopenSimilarReason, setReopenSimilarReason] = useState("");
+  const [similarActionMessage, setSimilarActionMessage] = useState<string | null>(null);
   const [requestType, setRequestType] = useState<RequestType>("service_request");
   const [serviceCategory, setServiceCategory] = useState<ServiceCategory>("hardware");
   const [ccgRequestType, setCcgRequestType] = useState("unit_rate");
@@ -365,6 +372,7 @@ export function TicketForm({ teamSlug = "it-support" }: { teamSlug?: string }) {
   useEffect(() => {
     if (titleText.trim().length < 8) {
       setSimilarTickets([]);
+      setSimilarResolvedTickets([]);
       setCheckingSimilar(false);
       return;
     }
@@ -381,13 +389,22 @@ export function TicketForm({ teamSlug = "it-support" }: { teamSlug?: string }) {
           body: JSON.stringify({
             title: titleText,
             description: descriptionText,
+            service_category: isCcg ? "other_services" : serviceCategory,
+            asset_id: assetId || null,
+            ccg_request_type: isCcg ? ccgRequestTypes[0] : null,
+            ccg_request_types: isCcg ? ccgRequestTypes : [],
+            team_slug: teamSlug,
           })
         });
         if (!response.ok) return;
-        const result = (await response.json()) as { tickets?: SimilarTicket[] };
+        const result = (await response.json()) as { tickets?: SimilarTicket[]; resolvedTickets?: SimilarResolvedTicket[] };
         setSimilarTickets(result.tickets ?? []);
+        setSimilarResolvedTickets(result.resolvedTickets ?? []);
       } catch {
-        if (!controller.signal.aborted) setSimilarTickets([]);
+        if (!controller.signal.aborted) {
+          setSimilarTickets([]);
+          setSimilarResolvedTickets([]);
+        }
       } finally {
         if (!controller.signal.aborted) setCheckingSimilar(false);
       }
@@ -397,11 +414,40 @@ export function TicketForm({ teamSlug = "it-support" }: { teamSlug?: string }) {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [titleText, descriptionText]);
+  }, [titleText, descriptionText, serviceCategory, assetId, ccgRequestTypes, isCcg, teamSlug]);
+
+  useEffect(() => {
+    setAcknowledgedRepeatId(null);
+    setReopenSimilarId(null);
+  }, [titleText, serviceCategory, assetId, ccgRequestTypes, teamSlug]);
+
+  async function reopenSimilarTicket(ticketId: string | number) {
+    if (reopenSimilarReason.trim().length < 5 || reopenSimilarReason.trim().length > 1000) {
+      setSimilarActionMessage("Add a short reason (5 to 1,000 characters) before reopening.");
+      return;
+    }
+    setIsSubmitting(true);
+    setSimilarActionMessage(null);
+    const form = new FormData();
+    form.set("ticket_id", String(ticketId));
+    form.set("status", "open");
+    form.set("reopen_reason", reopenSimilarReason.trim());
+    const result = await updateTicketStatus(form);
+    setIsSubmitting(false);
+    if ("error" in result) {
+      setSimilarActionMessage(result.error ?? "That ticket could not be reopened.");
+      return;
+    }
+    router.push(`/tickets/${ticketId}`);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSubmitting || createdTicketId) return;
+    if (similarResolvedTickets.length && !acknowledgedRepeatId) {
+      setMessage("Choose whether to reopen the earlier ticket or continue as a new issue.");
+      return;
+    }
 
     setIsSubmitting(true);
     setMessage(null);
@@ -494,6 +540,10 @@ export function TicketForm({ teamSlug = "it-support" }: { teamSlug?: string }) {
 
   return (
     <form onSubmit={handleSubmit} className="grid min-w-0 gap-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_4px_18px_rgba(20,40,75,0.035)] sm:p-7">
+      {!isCcg && <>
+        <label className="grid gap-2 text-sm font-semibold text-slate-700">Related asset (optional)<select name="asset_id" value={assetId} onChange={(event) => { const selectedAsset = assets.find((asset) => String(asset.id) === event.target.value); setAssetId(event.target.value); setLocationSnapshot(selectedAsset?.cubicle_or_location ?? ""); setAcknowledgedRepeatId(null); }} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal focus-ring"><option value="">No asset</option>{assets.filter((asset) => asset.status === "active").map((asset) => <option key={asset.id} value={asset.id}>{asset.property_number} · {[asset.brand, asset.model].filter(Boolean).join(" ") || asset.name}</option>)}</select></label>
+        <label className="grid gap-2 text-sm font-semibold text-slate-700">Cubicle or location (optional)<input name="location_snapshot" value={locationSnapshot} onChange={(event) => setLocationSnapshot(event.target.value)} maxLength={160} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal focus-ring" placeholder="e.g. Building A, cubicle 12" /><span className="text-xs font-normal text-slate-500">Prefilled from the selected asset; adjust it if the equipment is shared or in another area.</span></label>
+      </>}
       <input type="hidden" name="service_team_slug" value={teamSlug} />
       {isCcg && <input type="hidden" name="service_category" value="other_services" />}
       {isCcg && <input type="hidden" name="ccg_request_type" value={ccgRequestTypes[0] ?? ""} />}
@@ -523,6 +573,7 @@ export function TicketForm({ teamSlug = "it-support" }: { teamSlug?: string }) {
                         ? [...ccgRequestTypes, value]
                         : ccgRequestTypes.filter((type) => type !== value);
                       setCcgRequestTypes(next);
+                      setAcknowledgedRepeatId(null);
                       setCcgRequestType(next[0] ?? "");
                     }}
                     className="mt-0.5 h-4 w-4 shrink-0 accent-blue-700"
@@ -574,7 +625,7 @@ export function TicketForm({ teamSlug = "it-support" }: { teamSlug?: string }) {
           <select
             name="service_category"
             value={serviceCategory}
-            onChange={(event) => setServiceCategory(event.target.value as ServiceCategory)}
+            onChange={(event) => { setServiceCategory(event.target.value as ServiceCategory); setAcknowledgedRepeatId(null); }}
             className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus-ring"
           >
             {serviceCategories.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
@@ -644,11 +695,26 @@ export function TicketForm({ teamSlug = "it-support" }: { teamSlug?: string }) {
           }
         />
       </label>
-      {(checkingSimilar || similarTickets.length > 0) && (
+      {(checkingSimilar || similarTickets.length > 0 || similarResolvedTickets.length > 0) && (
         <section aria-live="polite" className="rounded-xl border border-amber-200 bg-amber-50 p-4">
           <h2 className="text-sm font-bold text-amber-950">
-            {checkingSimilar ? "Checking for similar open tickets…" : "Similar open tickets"}
+            {checkingSimilar ? "Checking for similar tickets…" : similarResolvedTickets.length ? "A similar issue was resolved before" : "Similar open tickets"}
           </h2>
+          {similarResolvedTickets.length > 0 && <ul className="mt-2 grid gap-3">
+            {similarResolvedTickets.map((ticket) => <li key={ticket.id} className="rounded-lg border border-amber-200 bg-white p-3">
+              <p className="text-sm font-semibold text-navy">Similar to {ticket.ticket_no ?? `Ticket #${ticket.id}`}, resolved on {formatDate(ticket.resolved_at)}.</p>
+              <p className="mt-1 text-sm text-slate-700">{ticket.title}</p>
+              {ticket.resolution_notes && <p className="mt-1 line-clamp-2 text-xs text-slate-600">Previous resolution: {ticket.resolution_notes}</p>}
+              {reopenSimilarId === String(ticket.id) ? <div className="mt-3 grid gap-2">
+                <label className="grid gap-1 text-sm font-medium text-slate-700">Why does this issue need attention again?<textarea value={reopenSimilarReason} onChange={(event) => setReopenSimilarReason(event.target.value)} maxLength={1000} rows={2} className="rounded-lg border border-slate-300 p-2 text-sm" />
+                </label>
+                <div className="flex flex-wrap gap-2"><button type="button" disabled={isSubmitting || reopenSimilarReason.trim().length < 5} onClick={() => void reopenSimilarTicket(ticket.id)} className="min-h-9 rounded-lg bg-accent px-3 text-xs font-bold text-white disabled:opacity-50">Reopen this ticket</button><button type="button" onClick={() => setReopenSimilarId(null)} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold">Cancel</button></div>
+              </div> : <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => { setReopenSimilarId(String(ticket.id)); setReopenSimilarReason(""); setAcknowledgedRepeatId(null); }} className="min-h-9 rounded-lg border border-amber-300 bg-white px-3 text-xs font-bold text-amber-950">Reopen that ticket</button>
+                <button type="button" onClick={() => { setAcknowledgedRepeatId(String(ticket.id)); setMessage(null); }} aria-pressed={acknowledgedRepeatId === String(ticket.id)} className={`min-h-9 rounded-lg px-3 text-xs font-bold ${acknowledgedRepeatId === String(ticket.id) ? "bg-emerald-700 text-white" : "border border-slate-300 bg-white text-slate-700"}`}>This is a new issue</button>
+              </div>}
+            </li>)}
+          </ul>}
           {similarTickets.length > 0 ? (
             <ul className="mt-2 grid gap-2">
               {similarTickets.map((ticket) => (
@@ -665,7 +731,8 @@ export function TicketForm({ teamSlug = "it-support" }: { teamSlug?: string }) {
           ) : checkingSimilar ? (
             <p className="mt-1 text-xs text-amber-900">We’ll show any matching tickets you have permission to view.</p>
           ) : null}
-          <p className="mt-2 text-xs text-amber-900">These are suggestions; you can still submit if this is a separate request.</p>
+          {similarActionMessage && <p role="alert" className="mt-2 text-sm font-medium text-rose-800">{similarActionMessage}</p>}
+          {similarResolvedTickets.length === 0 && similarTickets.length > 0 && <p className="mt-2 text-xs text-amber-900">These are suggestions; you can still submit if this is a separate request.</p>}
         </section>
       )}
       <div className="grid gap-2">

@@ -1,8 +1,9 @@
 import { Bell, Building2, CircleUserRound, Settings, ShieldCheck } from "lucide-react";
-import { getCcgBusinessHolidays, getCurrentContext, getNotificationPreferences } from "@/lib/data";
+import { getCcgBusinessHolidays, getCurrentContext, getNotificationPreferences, getRequesterDepartments } from "@/lib/data";
 import { NotificationPreferences } from "@/components/layout/notification-preferences";
 import { ProfileSecurityForm } from "@/components/layout/profile-security-form";
 import { CcgBusinessHolidayCalendar } from "@/components/layout/ccg-business-holiday-calendar";
+import { RequesterDepartmentForm } from "@/components/layout/requester-department-form";
 
 export default async function SettingsPage() {
   const [{ profile, roleNames }, preferences] = await Promise.all([
@@ -10,6 +11,7 @@ export default async function SettingsPage() {
     getNotificationPreferences()
   ]);
   const holidays = profile?.user_side === "admin" ? await getCcgBusinessHolidays() : [];
+  const requesterDepartments = profile?.user_side === "client" ? await getRequesterDepartments() : [];
   const displayName = profile?.full_name ?? profile?.email ?? "PMSG user";
   const accountType = profile?.user_side === "client" ? "Employee" : profile?.user_side === "employee" ? "Service provider" : "Administrator";
 
@@ -40,6 +42,12 @@ export default async function SettingsPage() {
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-50 text-slate-500"><Icon className="h-[18px] w-[18px]" /></span>
           <span className="min-w-0"><span className="block text-xs font-medium text-slate-500">{label}</span><span className="mt-0.5 block truncate text-sm font-bold capitalize text-navy">{value}</span></span>
         </div>)}
+      </section>}
+
+      {profile?.user_side === "client" && <section aria-labelledby="requester-profile-title" className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_4px_18px_rgba(20,40,75,0.025)] sm:p-6">
+        <h2 id="requester-profile-title" className="text-lg font-bold text-navy">Requester profile</h2>
+        <p className="mt-1 text-sm text-slate-600">Your organizational department is separate from the service team that handles tickets. Past tickets keep their original department.</p>
+        <RequesterDepartmentForm currentDepartment={profile.requester_department ?? null} departments={requesterDepartments} />
       </section>}
 
       {profile && <ProfileSecurityForm fullName={profile.full_name ?? ""} nameChangeUsed={profile.full_name_change_used ?? false} />}

@@ -1,4 +1,5 @@
 import { cn, titleCase } from "@/lib/utils";
+import { PRIORITY_COLORS } from "@/lib/ticket-theme";
 
 const statusStyles: Record<string, string> = {
   open: "bg-blue-50 text-blue-700 ring-blue-200",
@@ -9,6 +10,7 @@ const statusStyles: Record<string, string> = {
   resolved: "bg-green-50 text-green-700 ring-green-200",
   closed: "bg-slate-100 text-slate-700 ring-slate-200",
   rejected: "bg-red-50 text-red-700 ring-red-200",
+  overdue: "bg-red-50 text-red-700 ring-red-200",
   urgent: "bg-red-50 text-red-700 ring-red-200",
   high: "bg-orange-50 text-orange-700 ring-orange-200",
   medium: "bg-blue-50 text-blue-700 ring-blue-200",
@@ -30,12 +32,14 @@ export function Badge({
   className?: string;
 }) {
   const normalized = value ?? "unset";
+  const priorityPalette = normalized in PRIORITY_COLORS ? PRIORITY_COLORS[normalized as keyof typeof PRIORITY_COLORS] : null;
 
   return (
     <span
+      style={priorityPalette ? { color: priorityPalette.foreground, backgroundColor: priorityPalette.background, borderColor: `${priorityPalette.foreground}33` } : undefined}
       className={cn(
         "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1",
-        statusStyles[normalized] ?? "bg-slate-100 text-slate-700 ring-slate-200",
+        priorityPalette ? "ring-1" : statusStyles[normalized] ?? "bg-slate-100 text-slate-700 ring-slate-200",
         className
       )}
     >
@@ -70,13 +74,10 @@ export function StatusBadge({ value }: { value?: string | null }) {
 
 export function PriorityBadge({ value }: { value?: string | null }) {
   const normalized = value ?? "unset";
-  const isHigh = normalized === "urgent" || normalized === "high";
-  const styles = isHigh
-    ? "border-priority-high/20 bg-priority-high-bg text-priority-high"
-    : "border-priority-medium/20 bg-priority-medium-bg text-priority-medium";
+  const palette = normalized in PRIORITY_COLORS ? PRIORITY_COLORS[normalized as keyof typeof PRIORITY_COLORS] : null;
 
   return (
-    <span className={cn("inline-flex rounded-sm border px-1.5 py-0.5 text-xs font-medium leading-4", styles)}>
+    <span style={palette ? { color: palette.foreground, backgroundColor: palette.background, borderColor: `${palette.foreground}33` } : undefined} className={cn("inline-flex rounded-sm border px-1.5 py-0.5 text-xs font-medium leading-4", !palette && "border-border bg-page text-muted")}>
       {titleCase(normalized)}
     </span>
   );

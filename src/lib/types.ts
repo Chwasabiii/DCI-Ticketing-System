@@ -8,6 +8,13 @@ export type ServiceTeam = {
   is_active: boolean;
 };
 
+export type RequesterDepartment = {
+  id: number;
+  name: string;
+  code: string | null;
+  is_active: boolean;
+};
+
 export type EmployeeRole =
   | "Coordinator"
   | "Personnel"
@@ -25,6 +32,23 @@ export type TicketStatus =
 
 export type Priority = "low" | "medium" | "high" | "urgent";
 export type TicketPriority = Priority;
+export type AgentAvailabilityStatus = "available" | "busy" | "offline" | "on_leave";
+export type AssetType = "pc" | "laptop" | "printer" | "monitor" | "peripheral" | "other";
+export type Asset = {
+  id: number;
+  property_number: string;
+  name: string;
+  description: string | null;
+  asset_type: AssetType;
+  brand: string | null;
+  model: string | null;
+  date_purchased: string | null;
+  assigned_to: string | null;
+  cubicle_or_location: string | null;
+  department_id: number | null;
+  status: "active" | "maintenance" | "retired";
+  department?: Pick<RequesterDepartment, "id" | "name" | "code"> | null;
+};
 export type TicketImpact = "low" | "medium" | "high";
 export type TicketUrgency = "low" | "medium" | "high";
 
@@ -56,6 +80,8 @@ export type Profile = {
   status: string | null;
   service_team_id?: number | null;
   service_team?: Pick<ServiceTeam, "id" | "name" | "slug"> | null;
+  requester_department_id?: number | null;
+  requester_department?: Pick<RequesterDepartment, "id" | "name" | "code" | "is_active"> | null;
 };
 
 export type ManagedProfile = Profile & {
@@ -118,6 +144,14 @@ export type Ticket = {
   assigned_to?: string | null;
   resolved_assignee_id?: string | null;
   service_team_id?: number | null;
+  asset_id?: number | null;
+  asset?: Pick<Asset, "id" | "property_number" | "name" | "asset_type" | "brand" | "model" | "date_purchased" | "assigned_to" | "status" | "cubicle_or_location" | "department_id"> | null;
+  requester_department_id?: number | null;
+  requester_department?: Pick<RequesterDepartment, "id" | "name" | "code"> | null;
+  location_snapshot?: string | null;
+  repeat_count?: number;
+  recurring_problem?: boolean;
+  overdue_flag?: boolean;
   service_team?: Pick<ServiceTeam, "id" | "name" | "slug"> | null;
   resolution_notes?: string | null;
   due_date?: string | null;
@@ -178,7 +212,9 @@ export type SimilarTicket = Pick<Ticket, "id" | "ticket_no" | "title" | "status"
   relevance: number;
 };
 
-export type RelatedTicket = Pick<Ticket, "id" | "ticket_no" | "title" | "status" | "priority">;
+export type SimilarResolvedTicket = Pick<Ticket, "id" | "ticket_no" | "title" | "resolved_at" | "resolution_notes">;
+
+export type RelatedTicket = Pick<Ticket, "id" | "ticket_no" | "title" | "status" | "priority"> & { resolution_notes?: string | null };
 
 export type ProfileSummary = Pick<Profile, "id" | "full_name" | "email"> & {
   user_side?: UserSide;

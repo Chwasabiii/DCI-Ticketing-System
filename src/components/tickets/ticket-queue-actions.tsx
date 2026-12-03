@@ -77,8 +77,8 @@ export function TicketQueueActions({
       setMessage("This ticket is complete. The requester must reopen it before its status can change.");
       return;
     }
-    if (requestedStatus === "resolved" && ticket.request_type === "incident_report" && !resolutionNotes.trim()) {
-      setMessage("Add the inspection, root cause, and corrective action before resolving this incident.");
+    if (requestedStatus === "resolved" && (resolutionNotes.trim().length < 10 || resolutionNotes.trim().length > 5000)) {
+      setMessage("Add a resolution note with at least 10 characters describing the root cause and fix before resolving.");
       return;
     }
     if (requestedStatus === "resolved" && ticket.status !== "resolved" && !await confirm({ title: "Submit this resolution?", description: "The requester will be notified that the ticket was resolved.", confirmLabel: "Submit resolution" })) return;

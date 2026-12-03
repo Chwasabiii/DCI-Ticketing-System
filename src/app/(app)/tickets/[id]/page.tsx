@@ -207,6 +207,7 @@ export default async function TicketDetailPage({
               {ticket.service_category && <Badge value={ticket.service_category} />}
               <Badge value={ticket.status} />
               <Badge value={ticket.priority} />
+              {ticket.overdue_flag && <Badge value="overdue" />}
               {ticket.archived_at && <Badge value="Archived" />}
             </div>
           </div>
@@ -214,9 +215,14 @@ export default async function TicketDetailPage({
             {[
               ["Created", formatDateTime(ticket.created_at)],
               ["Requested by", people.requester?.full_name ?? people.requester?.email ?? "Not available"],
+              ["Requester department", ticket.requester_department?.name ?? "Not recorded"],
               ["Service team", ticket.service_team?.name ?? "Unassigned"],
               ["Reported impact / urgency", ticket.reported_impact && ticket.reported_urgency ? `${ticket.reported_impact} impact · ${ticket.reported_urgency} urgency` : "Not recorded"],
               ["Priority review", needsTicketPriorityReview(ticket) ? "Pending service team review" : ticket.priority_reviewed_at ? "Reviewed by service team" : "No elevated rating to review"],
+              ...(ticket.asset ? [["Asset", `${ticket.asset.asset_type.replaceAll("_", " ")} · ${[ticket.asset.brand, ticket.asset.model].filter(Boolean).join(" ") || ticket.asset.name} · ${ticket.asset.property_number}`] as [string, string]] : []),
+              ["Cubicle / location", ticket.location_snapshot ?? "Not recorded"],
+              ...(ticket.repeat_count ? [["Repeat issue", `${ticket.repeat_count} prior matching resolved ticket(s)`] as [string, string]] : []),
+              ...(ticket.recurring_problem ? [["Recurring problem", "Flagged for Admin review"] as [string, string]] : []),
               ["Resolution target", getTicketResolutionDueLabel(ticket, slaPolicies)],
               ["Last worked by", lastWorkerName]
             ].map(([label, value]) => (

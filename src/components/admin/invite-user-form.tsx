@@ -6,14 +6,16 @@ import { Send } from "lucide-react";
 import { inviteUser } from "@/lib/actions";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 import { Button } from "@/components/ui/button";
-import type { EmployeeRole, ServiceTeam, UserSide } from "@/lib/types";
+import type { EmployeeRole, RequesterDepartment, ServiceTeam, UserSide } from "@/lib/types";
 
 export function InviteUserForm({
   roles,
-  teams
+  teams,
+  departments
 }: {
   roles: Array<{ id: number; name: EmployeeRole }>;
   teams: ServiceTeam[];
+  departments: RequesterDepartment[];
 }) {
   const [userSide, setUserSide] = useState<UserSide>("client");
   const [submitting, setSubmitting] = useState(false);
@@ -95,6 +97,15 @@ export function InviteUserForm({
             <option value="admin">Admin</option>
           </select>
         </label>
+        {userSide === "client" && (
+          <label className="grid gap-2">
+            <span className="text-sm font-semibold text-slate-700">Requester department <span className="text-urgent" aria-hidden="true">*</span><span className="sr-only">required</span></span>
+            <select name="requester_department_id" required disabled={submitting} defaultValue="" className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm focus-ring">
+              <option value="" disabled>Select a requester department</option>
+              {departments.map((department) => <option key={department.id} value={department.id}>{department.name}{department.code ? ` (${department.code})` : ""}</option>)}
+            </select>
+          </label>
+        )}
         {userSide === "employee" && (
           <div className="grid gap-4 md:col-span-2 md:grid-cols-2">
           <label className="grid gap-2">

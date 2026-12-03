@@ -6,6 +6,7 @@ export type NavIcon =
   | "book"
   | "calculator"
   | "clock"
+  | "computer"
   | "file-chart"
   | "gauge"
   | "home"
@@ -55,9 +56,10 @@ export function getNavItems(
   if (userSide === "admin") {
     return [
       { label: "Dashboard", href: "/dashboard", icon: "home" },
-      { label: "Triage Inbox", href: "/inbox", icon: "inbox" },
+      { label: "Inbox", href: "/inbox", icon: "inbox" },
       { label: "FAQs", href: "/faqs", icon: "help" },
       { label: "All Tickets", href: "/tickets", icon: "ticket" },
+      { label: "Assets", href: "/assets", icon: "computer" },
       { label: "RACI Matrix", href: "/raci", icon: "workflow" },
       { label: "SLA Targets", href: "/admin/sla", icon: "clock" },
       { label: "Users", href: "/admin/users", icon: "users" },
@@ -67,7 +69,8 @@ export function getNavItems(
 
   const items: NavItem[] = [
     { label: serviceTeamSlug === "cost-control" ? "CCG Dashboard" : serviceTeamSlug === "software-csr" ? "Software CSR Dashboard" : "IT Support Dashboard", href: "/dashboard", icon: "home" },
-    { label: "Triage Inbox", href: "/inbox", icon: "inbox" },
+    { label: "Inbox", href: "/inbox", icon: "inbox" },
+    { label: "Assets", href: "/assets", icon: "computer" },
     { label: "KPI Score", href: "/performance", icon: "bar-chart" },
     { label: "FAQs", href: "/faqs", icon: "help" },
     { label: "RACI Matrix", href: "/raci", icon: "workflow" }

@@ -89,6 +89,8 @@ export function RelatedTickets({
                 <span className="mt-1 block text-xs capitalize text-slate-500">
                   {String(ticket.status).replaceAll("_", " ")}
                 </span>
+                {canManage && ticket.resolution_notes && <span className="mt-2 block whitespace-pre-wrap text-xs leading-5 text-slate-600">Previous resolution: {ticket.resolution_notes}</span>}
+                {canManage && ticket.resolution_notes && <span className="mt-2 block whitespace-pre-wrap text-xs leading-5 text-slate-600">Previous resolution: {ticket.resolution_notes}</span>}
               </Link>
               {canManage && (
                 <button

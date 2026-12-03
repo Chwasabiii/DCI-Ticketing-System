@@ -2,14 +2,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, Calculator, CheckCircle2, CircleHelp, TicketPlus } from "lucide-react";
 import { TicketForm } from "@/components/tickets/ticket-form";
-import { getCurrentContext } from "@/lib/data";
+import { getAssets, getCurrentContext } from "@/lib/data";
+import { getInitialRequesterAsset } from "@/lib/ticket-workstation";
 
-export default async function NewTicketPage({ searchParams }: { searchParams: Promise<{ team?: string; draft?: string }> }) {
+export default async function NewTicketPage({ searchParams }: { searchParams: Promise<{ team?: string; draft?: string; asset_id?: string }> }) {
   const { profile } = await getCurrentContext();
   if (!profile) redirect("/login");
   if (profile.user_side !== "client") redirect("/dashboard");
 
-  const { team, draft } = await searchParams;
+  const { team, draft, asset_id: requestedAssetId } = await searchParams;
   const teamSlug = team === "cost-control" || team === "it-support" ? team : null;
   if (!teamSlug) {
     return (
@@ -41,6 +42,8 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
       </div>
     );
   }
+  const assets = teamSlug === "it-support" ? await getAssets() : [];
+  const initialAsset = getInitialRequesterAsset(assets, profile.id, requestedAssetId);
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
       <header className="rounded-2xl bg-gradient-to-r from-[#172b4d] to-[#294c81] px-6 py-6 text-white shadow-[0_14px_36px_rgba(18,33,58,0.15)] sm:px-8">
@@ -57,7 +60,7 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
       </header>
       {teamSlug === "cost-control" && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">CCG support does not cover PMG requests that include Procurement in their scope. Vendor quote timing is 3–6 weeks; CCG cannot guarantee a vendor will respond or suit the work’s scope and complexity.</p>}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
-        <TicketForm key={`${teamSlug}-${draft ?? ""}`} teamSlug={teamSlug} />
+        <TicketForm key={`${teamSlug}-${draft ?? ""}`} teamSlug={teamSlug} assets={assets} initialAssetId={initialAsset ? String(initialAsset.id) : ""} initialLocation={initialAsset?.cubicle_or_location ?? ""} />
         <aside className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
             <h2 className="font-bold text-navy">A few tips</h2>

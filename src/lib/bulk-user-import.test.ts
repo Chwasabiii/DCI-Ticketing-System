@@ -5,7 +5,7 @@ import {
   validateBulkUserRows,
   type BulkUserInputRow
 } from "./bulk-user-import";
-import type { EmployeeRole, ServiceTeam } from "./types";
+import type { EmployeeRole, RequesterDepartment, ServiceTeam } from "./types";
 
 const teams: ServiceTeam[] = [{
   id: 1,
@@ -15,6 +15,10 @@ const teams: ServiceTeam[] = [{
   is_active: true
 }];
 const roles: EmployeeRole[] = ["Coordinator", "Personnel", "Manager"];
+const requesterDepartments: RequesterDepartment[] = [
+  { id: 2, name: "Accounting", code: "ACCT", is_active: true },
+  { id: 3, name: "Human Resources", code: "HR", is_active: true }
+];
 
 function row(overrides: Partial<BulkUserInputRow> = {}): BulkUserInputRow {
   return {
@@ -22,6 +26,7 @@ function row(overrides: Partial<BulkUserInputRow> = {}): BulkUserInputRow {
     email: "alex@example.com",
     full_name: "Alex Example",
     role: "End user",
+    requester_department: "Accounting",
     department: "",
     provider_roles: "",
     ...overrides
@@ -29,7 +34,7 @@ function row(overrides: Partial<BulkUserInputRow> = {}): BulkUserInputRow {
 }
 
 function validate(rows: BulkUserInputRow[], existingEmails?: Set<string>) {
-  return validateBulkUserRows(rows, { teams, roles, existingEmails });
+  return validateBulkUserRows(rows, { teams, requesterDepartments, roles, existingEmails });
 }
 
 describe("validateBulkUserRows", () => {
@@ -61,6 +66,7 @@ describe("validateBulkUserRows", () => {
     const [unknownAccount] = validate([row({ role: "superuser" })]);
     const [unknownProviderRole] = validate([row({
       role: "Service provider",
+      requester_department: "",
       department: "IT Support Department",
       provider_roles: "Administrator"
     })]);
@@ -69,16 +75,27 @@ describe("validateBulkUserRows", () => {
   });
 
   it("requires a real department and at least one provider role for providers", () => {
-    const [missingDepartment] = validate([row({ role: "Service provider", provider_roles: "Personnel" })]);
+    const [missingDepartment] = validate([row({ role: "Service provider", requester_department: "", provider_roles: "Personnel" })]);
     const [unknownDepartment] = validate([row({
       role: "Service provider",
+      requester_department: "",
       department: "Not a department",
       provider_roles: "Personnel"
     })]);
-    const [missingRole] = validate([row({ role: "Service provider", department: "IT Support Department" })]);
+    const [missingRole] = validate([row({ role: "Service provider", requester_department: "", department: "IT Support Department" })]);
     expect(missingDepartment.errors).toContain("Department is required for service providers.");
     expect(unknownDepartment.errors).toContain("Unknown department: Not a department.");
     expect(missingRole.errors).toContain("At least one provider role is required.");
+  });
+
+  it("requires a valid requester department only for end users", () => {
+    const [missing] = validate([row({ requester_department: "" })]);
+    const [unknown] = validate([row({ requester_department: "Operations" })]);
+    const [provider] = validate([row({ role: "Service provider", requester_department: "", department: "IT Support Department", provider_roles: "Personnel" })]);
+    expect(missing.errors).toContain("Requester department is required for end users.");
+    expect(unknown.errors).toContain("Unknown requester department: Operations.");
+    expect(provider.status).toBe("ready");
+    expect(provider.requester_department_id).toBeNull();
   });
 
   it("rejects formula-like cells and workbook formula values", () => {

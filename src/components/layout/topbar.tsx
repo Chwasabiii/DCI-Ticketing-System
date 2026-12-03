@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { NotificationMenu } from "@/components/layout/notification-menu";
 import { ProfileMenu } from "@/components/layout/profile-menu";
+import { AgentAvailabilityControl } from "@/components/layout/agent-availability-control";
 import type { NavItem } from "@/lib/navigation";
 import type { EmployeeRole, Notification, Profile } from "@/lib/types";
 
@@ -59,6 +60,7 @@ export function Topbar({
         })}
       </nav>}
       <div className="ml-auto flex items-center gap-2">
+        <AgentAvailabilityControl enabled={profile?.user_side === "employee"} userId={profile?.id ?? ""} />
         {items.some((item) => item.href === "/tickets/new") && <Link href="/tickets/new" aria-label="Create a new ticket" className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-xl bg-accent px-3.5 text-xs font-bold text-white shadow-[0_3px_9px_rgba(57,105,232,0.2)] transition-all hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-[0_5px_13px_rgba(57,105,232,0.28)] active:translate-y-0"><Plus className="h-4 w-4" /><span className="hidden sm:inline">New ticket</span></Link>}
         <NotificationMenu notifications={notifications} unreadCount={unreadNotificationCount} userId={profile?.id ?? ""} />
         <ProfileMenu profile={profile} roles={roles} />

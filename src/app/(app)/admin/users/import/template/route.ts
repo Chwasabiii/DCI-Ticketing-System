@@ -15,9 +15,13 @@ export async function GET() {
     return new Response("Only active administrators can download the template.", { status: 403 });
   }
 
-  const [teamResult, roleResult] = await Promise.all([
+  const [teamResult, departmentResult, roleResult] = await Promise.all([
     supabase.from("service_teams")
       .select("id, name, slug, is_in_scope, is_active")
+      .eq("is_active", true)
+      .order("name"),
+    supabase.from("requester_departments")
+      .select("id, name, code, is_active")
       .eq("is_active", true)
       .order("name"),
     supabase.from("roles")
@@ -25,14 +29,15 @@ export async function GET() {
       .in("name", ["Coordinator", "Personnel", "Manager"])
       .order("name")
   ]);
-  if (teamResult.error || roleResult.error) {
-    const reason = teamResult.error?.message ?? roleResult.error?.message ?? "No details available.";
+  if (teamResult.error || departmentResult.error || roleResult.error) {
+    const reason = teamResult.error?.message ?? departmentResult.error?.message ?? roleResult.error?.message ?? "No details available.";
     return new Response(`Could not load the current import options: ${reason}`, { status: 500 });
   }
 
   try {
     const file = await createBulkUserTemplate(
       teamResult.data ?? [],
+      departmentResult.data ?? [],
       (roleResult.data ?? []).map((role) => role.name)
     );
     return new Response(new Uint8Array(file), {

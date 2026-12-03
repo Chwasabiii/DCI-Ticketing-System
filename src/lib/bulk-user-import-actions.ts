@@ -10,16 +10,17 @@ import {
   type BulkUserInputRow,
   type BulkUserResultRow
 } from "@/lib/bulk-user-import";
-import type { EmployeeRole, ServiceTeam } from "@/lib/types";
+import type { EmployeeRole, RequesterDepartment, ServiceTeam } from "@/lib/types";
 
 const providerRoles: EmployeeRole[] = ["Coordinator", "Personnel", "Manager"];
 const accountTypes = ["client", "employee", "admin"] as const;
 const batchSize = 10;
-const allowedInputFields = ["email", "full_name", "role", "department", "provider_roles"];
+const allowedInputFields = ["email", "full_name", "role", "requester_department", "department", "provider_roles"];
 const maxLengthByField: Record<string, number> = {
   email: 320,
   full_name: 500,
   role: 100,
+  requester_department: 200,
   department: 200,
   provider_roles: 500
 };
@@ -54,12 +55,17 @@ async function getBulkAdminContext(): Promise<BulkAdminContext> {
 }
 
 async function getImportOptions(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const [teamResult, roleResult] = await Promise.all([
+  const [teamResult, departmentResult, roleResult] = await Promise.all([
     supabase.from("service_teams")
       .select("id, name, slug, is_in_scope, is_active")
       .eq("is_active", true)
       .order("name")
       .returns<ServiceTeam[]>(),
+    supabase.from("requester_departments")
+      .select("id, name, code, is_active")
+      .eq("is_active", true)
+      .order("name")
+      .returns<RequesterDepartment[]>(),
     supabase.from("roles")
       .select("id, name")
       .in("name", providerRoles)
@@ -67,13 +73,14 @@ async function getImportOptions(supabase: Awaited<ReturnType<typeof createClient
       .returns<RoleRecord[]>()
   ]);
   if (teamResult.error) throw new Error(`Could not load service teams: ${teamResult.error.message}`);
+  if (departmentResult.error) throw new Error(`Could not load requester departments: ${departmentResult.error.message}`);
   if (roleResult.error) throw new Error(`Could not load provider roles: ${roleResult.error.message}`);
 
   const roles = (roleResult.data ?? []).map((role) => role.name);
   if (roles.length !== providerRoles.length) {
     throw new Error("The configured provider roles do not match the roles supported by the current invitation flow.");
   }
-  return { teams: teamResult.data ?? [], roles };
+  return { teams: teamResult.data ?? [], requesterDepartments: departmentResult.data ?? [], roles };
 }
 
 async function getExistingEmails(
@@ -110,6 +117,7 @@ function parseClientRows(value: unknown): BulkUserInputRow[] | null {
       email: row.email as string,
       full_name: row.full_name as string,
       role: row.role as string,
+      requester_department: row.requester_department as string,
       department: row.department as string,
       provider_roles: row.provider_roles as string,
       formulaFields: formulaFields as string[] | undefined
@@ -140,6 +148,7 @@ function toResult(row: BulkUserInputRow, status: BulkUserResultRow["status"], re
     email: row.email,
     full_name: row.full_name,
     role: row.role,
+    requester_department: row.requester_department,
     department: row.department,
     provider_roles: row.provider_roles,
     formulaFields: row.formulaFields,
@@ -156,9 +165,9 @@ export async function validateBulkUserImport(formData: FormData) {
 
   try {
     const rawRows = await parseBulkUserFile(file);
-    const { teams, roles } = await getImportOptions(context.supabase);
+    const { teams, requesterDepartments, roles } = await getImportOptions(context.supabase);
     const existingEmails = await getExistingEmails(context.adminClient, rawRows.map((row) => row.email));
-    const rows = validateBulkUserRows(rawRows, { teams, roles, existingEmails });
+    const rows = validateBulkUserRows(rawRows, { teams, requesterDepartments, roles, existingEmails });
     const summary = {
       ready: rows.filter((row) => row.status === "ready").length,
       errors: rows.filter((row) => row.status === "error").length,
@@ -204,7 +213,7 @@ export async function processBulkUserImportBatch(runId: string, untrustedRows: u
     return { error: error instanceof Error ? error.message : "Could not re-validate this batch." };
   }
 
-  const validation = validateBulkUserRows(rows, { teams: options.teams, roles: options.roles, existingEmails });
+  const validation = validateBulkUserRows(rows, { teams: options.teams, requesterDepartments: options.requesterDepartments, roles: options.roles, existingEmails });
   const results: BulkUserResultRow[] = [];
   const roleNames = [...new Set(validation.flatMap((row) => row.employee_roles))];
   const roleIdByName = new Map<EmployeeRole, number>();
@@ -321,6 +330,7 @@ export async function processBulkUserImportBatch(runId: string, untrustedRows: u
             full_name: row.full_name,
             email: row.email,
             user_side: userSide,
+            requester_department_id: row.requester_department_id,
             service_team_id: row.service_team_id,
             status: "active",
             invitation_pending: true

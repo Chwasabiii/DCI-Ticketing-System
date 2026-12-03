@@ -3,21 +3,21 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  AlertTriangle,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Clock3,
   Download,
   Search,
-  UserRound,
   UsersRound,
   X
 } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { REQUESTER_DEPARTMENT_COLORS } from "@/lib/ticket-theme";
 import { PriorityBadge, StatusBadge } from "@/components/ui/badge";
-import type { ServiceDashboardMetrics, ServiceTeam, Ticket, TicketSlaPolicy } from "@/lib/types";
+import { DashboardOperations } from "@/components/dashboard/dashboard-operations";
+import { ProviderDashboardCharts } from "@/components/dashboard/provider-dashboard-charts";
+import { KpiDashboard } from "@/components/dashboard/kpi-dashboard";
+import type { AgentAvailabilityStatus, Asset, RequesterDepartment, ServiceDashboardMetrics, ServiceTeam, Ticket, TicketSlaPolicy } from "@/lib/types";
 import {
   getServiceTicketCategories,
   type ServiceDepartmentConfig
@@ -32,19 +32,19 @@ import {
   titleCase
 } from "@/lib/utils";
 
-type QueueView = "all" | "assigned" | "unassigned" | "overdue" | "awaiting-user" | "resolved-week";
+type QueueView = "all" | "open" | "assigned" | "unassigned" | "overdue" | "awaiting-user" | "resolved-week";
 type QueueTab = Extract<QueueView, "assigned" | "unassigned" | "all">;
 
 const finalStatuses = ["resolved", "closed", "rejected"];
 const resolvedStatuses = ["resolved", "closed"];
 const pageSize = 20;
 
-function isWithinCurrentWeek(value?: string | null) {
+function isWithinCurrentWeek(value: string | null | undefined, now: number) {
   if (!value) return false;
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp)) return false;
   const manilaOffset = 8 * 60 * 60 * 1000;
-  const manilaToday = new Date(Date.now() + manilaOffset);
+  const manilaToday = new Date(now + manilaOffset);
   const weekStartDay = Date.UTC(
     manilaToday.getUTCFullYear(),
     manilaToday.getUTCMonth(),
@@ -54,11 +54,11 @@ function isWithinCurrentWeek(value?: string | null) {
   return timestamp >= weekStart && timestamp < weekStart + 7 * 24 * 60 * 60 * 1000;
 }
 
-function relativeTime(value?: string | null) {
+function relativeTime(value: string | null | undefined, now: number) {
   if (!value) return "—";
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp)) return "—";
-  const seconds = Math.round((timestamp - Date.now()) / 1000);
+  const seconds = Math.round((timestamp - now) / 1000);
   const units: Array<{ unit: Intl.RelativeTimeFormatUnit; seconds: number }> = [
     { unit: "year", seconds: 31_536_000 },
     { unit: "month", seconds: 2_592_000 },
@@ -77,8 +77,8 @@ function averageLabel(value: number | null, unit: string) {
   return value === null ? "—" : `${value.toFixed(1)} ${unit}`;
 }
 
-function isOverdue(ticket: Ticket, slaPolicies: TicketSlaPolicy[]) {
-  return [...getTicketSlaIndicators(ticket, slaPolicies), ...getCcgDeadlineIndicators(ticket)]
+function isOverdue(ticket: Ticket, slaPolicies: TicketSlaPolicy[], now: number) {
+  return [...getTicketSlaIndicators(ticket, slaPolicies, now), ...getCcgDeadlineIndicators(ticket, now)]
     .some((indicator) => indicator.state === "breached");
 }
 
@@ -121,7 +121,15 @@ export function ServiceDashboard({
   metrics,
   isAdmin = false,
   teams = [],
-  selectedTeamId = null
+  selectedTeamId = null,
+  requesterDepartments = [],
+  selectedRequesterDepartmentId = null,
+  selectedRequesterDepartmentName = null,
+  availability = [],
+  assets = [],
+  maxOpenTickets = 10,
+  repeatThreshold = 3,
+  renderedAt
 }: {
   tickets: Ticket[];
   currentUserId: string;
@@ -131,19 +139,33 @@ export function ServiceDashboard({
   isAdmin?: boolean;
   teams?: ServiceTeam[];
   selectedTeamId?: number | null;
+  requesterDepartments?: RequesterDepartment[];
+  selectedRequesterDepartmentId?: number | "none" | null;
+  selectedRequesterDepartmentName?: string | null;
+  availability?: Array<{ id: string; name: string; status: AgentAvailabilityStatus; lastSeenAt: string | null; teamId: number | null }>;
+  assets?: Asset[];
+  maxOpenTickets?: number;
+  repeatThreshold?: number;
+  renderedAt: number;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
+  useEffect(() => { const interval = window.setInterval(() => router.refresh(), 45_000); return () => window.clearInterval(interval); }, [router]);
   const query = searchParams.get("q") ?? "";
+  const assetFilter = searchParams.get("asset") ?? "";
+  const requesterDepartmentFilter = searchParams.get("requester_department_id") ?? "";
+  const locationFilter = searchParams.get("location") ?? "";
+  const assetTypeFilter = searchParams.get("asset_type") ?? "";
   const statusFilter = searchParams.get("status") ?? "";
   const priorityFilter = searchParams.get("priority") ?? "";
   const categoryFilter = searchParams.get("category") ?? "";
   const requestedView = searchParams.get("view");
   const defaultView: QueueTab = metrics.assigned_to_me > 0 ? "assigned" : "unassigned";
-  const validViews: QueueView[] = ["all", "assigned", "unassigned", "overdue", "awaiting-user", "resolved-week"];
+  const validViews: QueueView[] = ["all", "open", "assigned", "unassigned", "overdue", "awaiting-user", "resolved-week"];
   const view = validViews.find((validView) => validView === requestedView) ?? defaultView;
   const activeQueueTab: QueueTab = view === "assigned" || view === "unassigned" ? view : "all";
+  const recurringCount = tickets.filter((ticket) => ticket.recurring_problem).length;
 
   function updateParams(updates: Record<string, string>) {
     const params = new URLSearchParams(searchParams.toString());
@@ -156,6 +178,7 @@ export function ServiceDashboard({
     router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
   }
 
+  const assetsById = useMemo(() => new Map(assets.map((asset) => [String(asset.id), asset])), [assets]);
   const visibleTickets = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     return tickets.filter((ticket) => {
@@ -167,26 +190,36 @@ export function ServiceDashboard({
         ticket.requester?.email,
         ticket.assignee?.full_name,
         ticket.assignee?.email,
+        assetsById.get(String(ticket.asset_id))?.property_number,
+        ticket.requester_department?.name,
+        ticket.location_snapshot,
         ...categories,
         ticket.status,
         ticket.priority
       ];
       const isFinal = finalStatuses.includes(ticket.status);
+      if (view === "open" && isFinal) return false;
       if (view === "assigned" && (isFinal || ticket.assigned_to !== currentUserId)) return false;
       if (view === "unassigned" && (isFinal || ticket.assigned_to)) return false;
-      if (view === "overdue" && (isFinal || !isOverdue(ticket, slaPolicies))) return false;
+      if (view === "overdue" && (isFinal || !isOverdue(ticket, slaPolicies, renderedAt))) return false;
       if (view === "awaiting-user" && ticket.status !== "waiting_for_info") return false;
-      if (view === "resolved-week" && (!resolvedStatuses.includes(ticket.status) || !isWithinCurrentWeek(ticket.resolved_at))) return false;
+      if (view === "resolved-week" && (!resolvedStatuses.includes(ticket.status) || !isWithinCurrentWeek(ticket.resolved_at, renderedAt))) return false;
       if (statusFilter && ticket.status !== statusFilter) return false;
       if (priorityFilter && ticket.priority !== priorityFilter) return false;
       if (categoryFilter && !getServiceTicketCategories(ticket, department)
         .some((category) => category.value === categoryFilter)) return false;
+      if (assetFilter && String(ticket.asset_id ?? "") !== assetFilter) return false;
+      if (requesterDepartmentFilter === "none" && ticket.requester_department_id != null) return false;
+      if (requesterDepartmentFilter && requesterDepartmentFilter !== "none" && String(ticket.requester_department_id ?? "") !== requesterDepartmentFilter) return false;
+      if (locationFilter && !ticket.location_snapshot?.toLocaleLowerCase().includes(locationFilter.trim().toLocaleLowerCase())) return false;
+      const ticketAssetType = ticket.asset?.asset_type ?? assetsById.get(String(ticket.asset_id))?.asset_type;
+      if (assetTypeFilter && ticketAssetType !== assetTypeFilter) return false;
       return !normalizedQuery || searchable.some((value) => value?.toLocaleLowerCase().includes(normalizedQuery));
     }).sort((left, right) => {
       const leftFinal = finalStatuses.includes(left.status);
       const rightFinal = finalStatuses.includes(right.status);
       if (leftFinal !== rightFinal) return leftFinal ? 1 : -1;
-      const overdueDifference = Number(isOverdue(right, slaPolicies)) - Number(isOverdue(left, slaPolicies));
+      const overdueDifference = Number(isOverdue(right, slaPolicies, renderedAt)) - Number(isOverdue(left, slaPolicies, renderedAt));
       if (overdueDifference) return overdueDifference;
       const priorityDifference = Number(right.priority === "urgent") - Number(left.priority === "urgent");
       if (priorityDifference) return priorityDifference;
@@ -199,7 +232,7 @@ export function ServiceDashboard({
       if (leftWaiting !== rightWaiting) return leftWaiting ? 1 : -1;
       return Date.parse(left.created_at ?? "") - Date.parse(right.created_at ?? "");
     });
-  }, [tickets, department, query, statusFilter, priorityFilter, categoryFilter, view, currentUserId, slaPolicies]);
+  }, [tickets, assetsById, department, query, statusFilter, priorityFilter, categoryFilter, assetFilter, requesterDepartmentFilter, locationFilter, assetTypeFilter, view, currentUserId, slaPolicies]);
 
   const requestedPage = Number.parseInt(searchParams.get("page") ?? "1", 10);
   const pageCount = Math.max(1, Math.ceil(visibleTickets.length / pageSize));
@@ -213,14 +246,18 @@ export function ServiceDashboard({
   })).filter((category) => category.count > 0);
   const statusOptions = [...new Set(tickets.map((ticket) => ticket.status))].sort();
   const priorityOptions = [...new Set(tickets.map((ticket) => ticket.priority))].sort();
-  const hasFilters = Boolean(query || statusFilter || priorityFilter || categoryFilter);
-  const summary = [
-    { label: "Unassigned", value: metrics.unassigned, view: "unassigned" as const, icon: UsersRound, tone: "bg-blue-50 text-primary" },
-    { label: "Assigned to me", value: metrics.assigned_to_me, view: "assigned" as const, icon: UserRound, tone: "bg-violet-50 text-violet-700" },
-    { label: "Overdue", value: metrics.overdue, view: "overdue" as const, icon: AlertTriangle, tone: "bg-rose-50 text-rose-700" },
-    { label: "Awaiting user", value: metrics.awaiting_user, view: "awaiting-user" as const, icon: Clock3, tone: "bg-amber-50 text-amber-800" },
-    { label: "Resolved this week", value: metrics.resolved_this_week, view: "resolved-week" as const, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700" }
-  ];
+  const requesterDepartmentOptions = requesterDepartments
+    .filter((requesterDepartment) => requesterDepartment.is_active
+      || (typeof selectedRequesterDepartmentId === "number" && requesterDepartment.id === selectedRequesterDepartmentId))
+    .map((requesterDepartment) => ({
+      id: String(requesterDepartment.id),
+      name: `${requesterDepartment.name}${requesterDepartment.is_active ? "" : " · Inactive"}`
+    }));
+  requesterDepartmentOptions.unshift({ id: "none", name: "Department not set" });
+  const assetTypeOptions = [...new Set(tickets
+    .map((ticket) => ticket.asset?.asset_type ?? assetsById.get(String(ticket.asset_id))?.asset_type)
+    .filter((assetType) => assetType !== undefined))].sort();
+  const hasFilters = Boolean(query || statusFilter || priorityFilter || categoryFilter || assetFilter || requesterDepartmentFilter || locationFilter || assetTypeFilter || view !== defaultView);
   const queueTabs: Array<{ view: QueueTab; label: string; count: number }> = [
     { view: "assigned", label: "Assigned to me", count: metrics.assigned_to_me },
     { view: "unassigned", label: "Unassigned", count: metrics.unassigned },
@@ -254,7 +291,19 @@ export function ServiceDashboard({
     router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
   }
 
-  const exportHref = `/api/ticket-report.csv${selectedTeamId ? `?team=${selectedTeamId}` : ""}`;
+  function updateRequesterDepartment(departmentValue: string) {
+    updateParams({ requester_department_id: departmentValue });
+  }
+
+  const exportParams = new URLSearchParams();
+  if (selectedTeamId) exportParams.set("team", String(selectedTeamId));
+  if (selectedRequesterDepartmentId !== null) {
+    exportParams.set("requester_department_id", String(selectedRequesterDepartmentId));
+  }
+  const exportHref = `/api/ticket-report.csv${exportParams.size ? `?${exportParams.toString()}` : ""}`;
+  const scopeLabel = selectedTeamId && selectedRequesterDepartmentName
+    ? `${department.name} · ${selectedRequesterDepartmentName}`
+    : selectedRequesterDepartmentName ?? department.name;
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5 sm:space-y-6">
@@ -266,52 +315,87 @@ export function ServiceDashboard({
         />
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm font-medium text-blue-100">{department.name}</p>
+            <p className="text-sm font-medium text-blue-100">{scopeLabel}</p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Dashboard</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100/90">
               A clear view of ticket ownership, deadlines, and team workload.
             </p>
           </div>
           {isAdmin && (
-            <label className="w-full sm:w-56">
-              <span className="mb-1.5 block text-xs font-medium text-blue-100">Department</span>
-              <StyledSelect label="Filter dashboard by department" value={selectedTeamId ? String(selectedTeamId) : ""} onChange={updateDepartment}>
-                <option value="">All departments</option>
-                {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-              </StyledSelect>
-            </label>
+            <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
+              <label className="w-full sm:w-56">
+                <span className="mb-1.5 block text-xs font-medium text-blue-100">Requester department</span>
+                <StyledSelect
+                  label="Filter dashboard by requester department"
+                  value={selectedRequesterDepartmentId === null ? "" : String(selectedRequesterDepartmentId)}
+                  onChange={updateRequesterDepartment}
+                >
+                  <option value="">All requester departments</option>
+                  {requesterDepartmentOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </StyledSelect>
+              </label>
+              <label className="w-full sm:w-56">
+                <span className="mb-1.5 block text-xs font-medium text-blue-100">Service team</span>
+                <StyledSelect label="Filter dashboard by service team" value={selectedTeamId ? String(selectedTeamId) : ""} onChange={updateDepartment}>
+                  <option value="">All service teams</option>
+                  {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+                </StyledSelect>
+              </label>
+            </div>
           )}
         </div>
       </header>
 
-      <section aria-label="Ticket summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {summary.map((item) => {
-            const active = view === item.view;
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.label}
-                type="button"
-                aria-pressed={active}
-                onClick={() => updateParams({ view: item.view === defaultView ? "" : item.view })}
-                className={cn(
-                  "flex min-h-[104px] items-center gap-3 rounded-2xl border bg-white p-3 text-left shadow-[0_4px_18px_rgba(20,40,75,0.035)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(20,40,75,0.08)] focus-ring sm:p-4",
-                  active ? "border-primary/40 bg-blue-50/60 ring-1 ring-primary/15" : "border-slate-200/80"
-                )}
-              >
-                <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", item.tone)}>
-                  <Icon aria-hidden="true" className="h-[18px] w-[18px]" />
-                </span>
-                <span className="min-w-0">
-                  <span className={cn("block text-2xl font-bold tabular-nums leading-none", item.label === "Overdue" && item.value > 0 ? "text-danger" : "text-navy")}>
-                    {item.value}
-                  </span>
-                  <span className="mt-1.5 block text-xs font-medium leading-4 text-slate-600 sm:text-[13px]">{item.label}</span>
-                </span>
-              </button>
-            );
-          })}
-      </section>
+      <DashboardOperations
+        tickets={tickets}
+        assets={assets}
+        agents={availability}
+        policies={slaPolicies}
+        currentUserId={currentUserId}
+        isAdmin={isAdmin}
+        maxOpenTickets={maxOpenTickets}
+        repeatThreshold={repeatThreshold}
+        renderedAt={renderedAt}
+        serviceTeamId={selectedTeamId}
+        requesterDepartmentId={selectedRequesterDepartmentId}
+        onQueueFilter={(filter) => updateParams({ view: filter.view ?? "all", category: filter.category ?? "", asset: filter.asset ?? "", q: "", status: filter.status ?? "", priority: "" })}
+      />
+
+      {recurringCount > 0 && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">{recurringCount} recurring issue{recurringCount === 1 ? "" : "s"} need admin review.</p>}
+
+      <ProviderDashboardCharts
+        tickets={tickets}
+        department={department}
+        currentUserId={currentUserId}
+        slaPolicies={slaPolicies}
+        renderedAt={renderedAt}
+        onView={(nextView) => updateParams({ view: nextView === defaultView ? "" : nextView })}
+        onStatus={(status) => updateParams({ status, view: "all" })}
+        onCategory={(category) => updateParams({ category, view: "all" })}
+        onPriority={(priority) => updateParams({ priority, view: "all" })}
+        activeFilters={[
+          view !== defaultView && view !== "all" ? view.replaceAll("-", " ") : "",
+          categoryFilter ? department.categories.find((item) => item.value === categoryFilter)?.label ?? categoryFilter : "",
+          priorityFilter ? `${priorityFilter} priority` : "",
+          statusFilter ? titleCase(statusFilter) : "",
+          query ? `Search: ${query}` : "",
+          assetFilter ? `Asset: ${assetsById.get(assetFilter)?.property_number ?? assetFilter}` : "",
+          requesterDepartmentFilter ? requesterDepartmentOptions.find((item) => item.id === requesterDepartmentFilter)?.name ?? "Requester department" : "",
+          locationFilter ? `Location: ${locationFilter}` : "",
+          assetTypeFilter ? `Asset type: ${titleCase(assetTypeFilter)}` : ""
+        ].filter(Boolean)}
+        onReset={() => updateParams({ q: "", status: "", priority: "", category: "", asset: "", requester_department_id: "", location: "", asset_type: "", view: "all" })}
+      />
+
+      {isAdmin && <KpiDashboard
+        key={`${selectedTeamId ?? "all-teams"}:${selectedRequesterDepartmentId ?? "all-requester-departments"}`}
+        agents={availability.filter((agent) => selectedTeamId === null || agent.teamId === selectedTeamId).map((agent) => ({ id: agent.id, name: agent.name }))}
+        categories={department.categories.map(({ value }) => value)}
+        initialFrom={new Date(renderedAt - 29 * 86_400_000).toISOString().slice(0, 10)}
+        initialTo={new Date(renderedAt).toISOString().slice(0, 10)}
+        teamId={selectedTeamId}
+        requesterDepartmentId={selectedRequesterDepartmentId}
+      />}
 
       <section aria-labelledby="queue-title" className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
         <div className="border-b border-slate-100 p-4 sm:p-5">
@@ -346,7 +430,7 @@ export function ServiceDashboard({
               ))}
             </div>
           </div>
-          <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(12rem,1fr)_repeat(3,minmax(8.5rem,auto))_auto]">
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
             <label className="relative">
               <span className="sr-only">Search tickets</span>
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -370,9 +454,21 @@ export function ServiceDashboard({
               <option value="">All categories</option>
               {department.categories.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
             </StyledSelect>
+            <StyledSelect label="Filter by requester department" value={requesterDepartmentFilter} onChange={(value) => updateParams({ requester_department_id: value })}>
+              <option value="">All requester departments</option>
+              {requesterDepartmentOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </StyledSelect>
+            <label className="relative">
+              <span className="sr-only">Filter by cubicle or location</span>
+              <input type="search" value={locationFilter} onChange={(event) => updateParams({ location: event.target.value })} placeholder="Cubicle or location" className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-500 focus-ring" />
+            </label>
+            <StyledSelect label="Filter by asset type" value={assetTypeFilter} onChange={(value) => updateParams({ asset_type: value })}>
+              <option value="">All asset types</option>
+              {assetTypeOptions.map((assetType) => <option key={assetType} value={assetType}>{titleCase(assetType)}</option>)}
+            </StyledSelect>
             {hasFilters && (
-              <button type="button" onClick={() => updateParams({ q: "", status: "", priority: "", category: "" })} className="inline-flex min-h-10 items-center justify-center gap-1 px-2 text-sm font-semibold text-slate-700 hover:text-navy focus-ring">
-                <X aria-hidden="true" className="h-4 w-4" />Clear filters
+              <button type="button" onClick={() => updateParams({ q: "", status: "", priority: "", category: "", asset: "", requester_department_id: "", location: "", asset_type: "", view: "all" })} className="inline-flex min-h-10 items-center justify-center gap-1 px-2 text-sm font-semibold text-slate-700 hover:text-navy focus-ring">
+                <X aria-hidden="true" className="h-4 w-4" />Reset filters
               </button>
             )}
           </div>
@@ -382,12 +478,13 @@ export function ServiceDashboard({
           id="ticket-queue-panel"
           role="tabpanel"
           aria-labelledby={`queue-tab-${activeQueueTab}`}
+          className="scroll-mt-24"
         >
         <div className="md:hidden">
           {pageTickets.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-muted">No tickets match these filters.</p>
           ) : pageTickets.map((ticket) => {
-            const due = getTicketResolutionDueLabel(ticket, slaPolicies);
+            const due = getTicketResolutionDueLabel(ticket, slaPolicies, renderedAt);
             return (
               <Link key={ticket.id} href={`/tickets/${ticket.id}`} className="block border-b border-border px-4 py-3 transition-colors hover:bg-neutral-50 focus-ring">
                 <span className="flex items-center justify-between gap-3">
@@ -395,16 +492,17 @@ export function ServiceDashboard({
                   <StatusBadge value={ticket.status} />
                 </span>
                 <span className="mt-1 block text-xs text-muted">{due}</span>
+                <span className="mt-1 block text-xs text-slate-600">{ticket.requester_department?.name ?? "Department not set"} · {ticket.location_snapshot || "Location not recorded"}</span>
               </Link>
             );
           })}
         </div>
 
         <div className="hidden overflow-x-auto md:block">
-          <table className="w-full min-w-[980px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1280px] border-collapse text-left text-sm">
             <thead className="bg-slate-50 text-xs font-medium text-slate-700">
               <tr className="h-10 border-b border-border">
-                {["ID", "Subject", "Requester", "Category", "Priority", "Status", "Assignee", "Due", "Updated"].map((heading) => (
+                {["ID", "Subject", "Requester", "Requester department", "Cubicle / location", "Asset", "Category", "Priority", "Status", "Assignee", "Due", "Updated"].map((heading) => (
                   <th key={heading} scope="col" className="px-3 font-medium">{heading}</th>
                 ))}
               </tr>
@@ -412,8 +510,9 @@ export function ServiceDashboard({
             <tbody className="divide-y divide-border">
               {pageTickets.map((ticket) => {
                 const categories = getTicketCategoryLabels(ticket, department);
-                const due = getTicketResolutionDueLabel(ticket, slaPolicies);
+                const due = getTicketResolutionDueLabel(ticket, slaPolicies, renderedAt);
                 const href = `/tickets/${ticket.id}`;
+                const asset = ticket.asset ?? assetsById.get(String(ticket.asset_id));
                 return (
                   <tr
                     key={ticket.id}
@@ -436,6 +535,9 @@ export function ServiceDashboard({
                     <td className="max-w-[12rem] truncate px-3 text-neutral-700" title={ticket.requester?.full_name || ticket.requester?.email || "Requester name unavailable"}>
                       {ticket.requester?.full_name || ticket.requester?.email || "Requester unavailable"}
                     </td>
+                    <td className="px-3"><span style={{ color: REQUESTER_DEPARTMENT_COLORS.foreground, backgroundColor: REQUESTER_DEPARTMENT_COLORS.background }} className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold">{ticket.requester_department?.name ?? "Not set"}</span></td>
+                    <td className="max-w-[12rem] truncate px-3 text-neutral-700" title={ticket.location_snapshot ?? ""}>{ticket.location_snapshot || "—"}</td>
+                    <td className="max-w-[14rem] truncate px-3 text-neutral-700" title={asset ? `${titleCase(asset.asset_type)} · ${asset.property_number} · ${asset.brand ?? ""} ${asset.model ?? ""}` : ""}>{asset ? `${titleCase(asset.asset_type)} · ${asset.property_number}` : "—"}</td>
                     <td className="px-3 text-neutral-700">{categories.join(", ")}</td>
                     <td className="px-3"><PriorityBadge value={ticket.priority} /></td>
                     <td className="px-3"><StatusBadge value={ticket.status} /></td>
@@ -450,7 +552,7 @@ export function ServiceDashboard({
                     <td className="whitespace-nowrap px-3 text-xs text-neutral-700">{due}</td>
                     <td className="whitespace-nowrap px-3 text-xs text-neutral-700">
                       {ticket.updated_at
-                        ? <time dateTime={ticket.updated_at} title={formatDateTime(ticket.updated_at)}>{relativeTime(ticket.updated_at)}</time>
+                        ? <time dateTime={ticket.updated_at} title={formatDateTime(ticket.updated_at)}>{relativeTime(ticket.updated_at, renderedAt)}</time>
                         : <span title="Update time unavailable">Unavailable</span>}
                     </td>
                   </tr>

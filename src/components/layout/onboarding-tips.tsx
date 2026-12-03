@@ -11,8 +11,8 @@ export function OnboardingTips({ userId, side, roles, dismissed }: { userId: str
   const tips = side === "client"
     ? [{ href: "/tickets/new", label: "Submit a request" }, { href: "/tickets", label: "Track your tickets" }, { href: "/faqs", label: "Browse help articles" }]
     : side === "admin"
-      ? [{ href: "/inbox", label: "Triage tickets" }, { href: "/admin/users", label: "Invite and manage users" }, { href: "/admin/sla", label: "Configure SLA targets" }]
-      : [{ href: "/inbox", label: "Work from the triage inbox" }, ...(roles.includes("Manager") ? [{ href: "/reports", label: "Review reports" }] : []), ...(roles.includes("Coordinator") ? [{ href: "/workload", label: "Check team workload" }] : []), { href: "/faqs", label: "Browse support guidance" }];
+      ? [{ href: "/inbox", label: "Review tickets in the inbox" }, { href: "/admin/users", label: "Invite and manage users" }, { href: "/admin/sla", label: "Configure SLA targets" }]
+      : [{ href: "/inbox", label: "Work from the inbox" }, ...(roles.includes("Manager") ? [{ href: "/reports", label: "Review reports" }] : []), ...(roles.includes("Coordinator") ? [{ href: "/workload", label: "Check team workload" }] : []), { href: "/faqs", label: "Browse support guidance" }];
 
   if (!visible) return null;
   return <aside aria-label="Getting started tips" className="animate-enter mb-4 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 to-white p-4 sm:p-5">

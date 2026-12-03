@@ -1,14 +1,17 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type {
   Comment,
   BusinessHoliday,
+  Asset,
   EmployeeRole,
   ManagedProfile,
   Notification,
   NotificationPreference,
   Profile,
   ProfileSummary,
+  RequesterDepartment,
   ServiceTeam,
   ServiceDashboardMetrics,
   RelatedTicket,
@@ -52,7 +55,7 @@ export async function getCurrentProfile() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("*, service_team:service_teams(id, name, slug)")
+    .select("*, service_team:service_teams(id, name, slug), requester_department:requester_departments(id, name, code, is_active)")
     .eq("id", user.id)
     .maybeSingle<Profile>();
 
@@ -103,7 +106,7 @@ export async function getTickets(limit?: number, includeArchived = false) {
     const { data, error } = await supabase
       .from("tickets")
       .select(
-        "id, ticket_no, title, status, priority, impact, urgency, reported_impact, reported_urgency, priority_reviewed_at, priority_reviewed_by, request_type, service_category, ccg_request_type, ccg_request_types, ccg_request_scope, ccg_followup_type, ccg_followup_status, ccg_stage_due_at, ccg_vendor_expected_at, ccg_vendor_due_at, ccg_vendor_wait_started_at, is_confidential, requester_id, assigned_to, service_team_id, due_date, created_at, reopened_at, updated_at, resolved_at, closed_at, first_response_at, retention:ticket_retention(archived_at,delete_after)"
+        "id, ticket_no, title, status, priority, impact, urgency, reported_impact, reported_urgency, priority_reviewed_at, priority_reviewed_by, request_type, service_category, ccg_request_type, ccg_request_types, ccg_request_scope, ccg_followup_type, ccg_followup_status, ccg_stage_due_at, ccg_vendor_expected_at, ccg_vendor_due_at, ccg_vendor_wait_started_at, is_confidential, requester_id, assigned_to, service_team_id, asset_id, requester_department_id, location_snapshot, due_date, created_at, reopened_at, updated_at, resolved_at, closed_at, first_response_at, retention:ticket_retention(archived_at,delete_after)"
       )
       .order("created_at", { ascending: false })
       .range(offset, offset + pageSize - 1)
@@ -124,10 +127,10 @@ export async function getTickets(limit?: number, includeArchived = false) {
 
 const queueTicketSelection = "id, ticket_no, title, status, priority, reported_impact, reported_urgency, priority_reviewed_at, priority_reviewed_by, request_type, service_category, ccg_request_type, ccg_request_types, ccg_request_scope, ccg_stage_due_at, ccg_vendor_expected_at, ccg_vendor_due_at, ccg_vendor_wait_started_at, ccg_vendor_wait_seconds, ccg_requester_wait_started_at, ccg_requester_wait_seconds, is_confidential, assigned_to, due_date, created_at, reopened_at, resolved_at, first_response_at, resolution_notes";
 
-const dashboardTicketSelection = "id, ticket_no, title, status, priority, is_confidential, request_type, service_category, ccg_request_type, ccg_request_types, ccg_stage_due_at, due_date, created_at, updated_at, reopened_at, resolved_at, first_response_at, requester_id, requester:profiles!tickets_requester_id_fkey(id, full_name, email), assigned_to, assignee:profiles!tickets_assigned_to_fkey(id, full_name, email), service_team_id";
+const dashboardTicketSelection = "id, ticket_no, title, status, priority, is_confidential, request_type, service_category, ccg_request_type, ccg_request_types, ccg_followup_type, ccg_followup_status, ccg_stage_due_at, ccg_vendor_due_at, due_date, created_at, updated_at, reopened_at, resolved_at, first_response_at, requester_id, requester:profiles!tickets_requester_id_fkey(id, full_name, email), assigned_to, assignee:profiles!tickets_assigned_to_fkey(id, full_name, email), service_team_id, asset_id, asset:assets(id, property_number, name, asset_type, brand, model, date_purchased, assigned_to, status, cubicle_or_location, department_id), requester_department_id, requester_department:requester_departments(id, name, code), location_snapshot, repeat_count, recurring_problem, overdue_flag";
 
-const performanceTicketSelection = "status, priority, assigned_to, first_response_at, resolved_at, created_at, reopened_at, due_date, ccg_request_type, ccg_stage_due_at, ccg_vendor_due_at, ccg_vendor_expected_at, ccg_vendor_wait_started_at, ccg_vendor_wait_seconds, ccg_requester_wait_started_at, ccg_requester_wait_seconds";
-const reportSummarySelection = "status, priority, created_at, first_response_at, reopened_at, resolved_at, service_team_id, ccg_request_type, ccg_stage_due_at";
+const performanceTicketSelection = "status, priority, assigned_to, first_response_at, resolved_at, created_at, reopened_at, due_date, ccg_request_type, ccg_stage_due_at, ccg_vendor_due_at, ccg_vendor_expected_at, ccg_vendor_wait_started_at, ccg_vendor_wait_seconds, ccg_requester_wait_started_at, ccg_requester_wait_seconds, requester_department_id";
+const reportSummarySelection = "status, priority, created_at, first_response_at, reopened_at, resolved_at, service_team_id, ccg_request_type, ccg_stage_due_at, requester_department_id, location_snapshot, asset_id";
 
 export async function getServiceTeams({ inScopeOnly = false }: { inScopeOnly?: boolean } = {}): Promise<ServiceTeam[]> {
   const supabase = await createClient();
@@ -138,6 +141,17 @@ export async function getServiceTeams({ inScopeOnly = false }: { inScopeOnly?: b
   if (inScopeOnly) query = query.eq("is_in_scope", true);
   const { data, error } = await query.returns<ServiceTeam[]>();
   if (error) throw new Error(`Could not load service teams: ${error.message}`);
+  return data ?? [];
+}
+
+export async function getRequesterDepartments({ includeInactive = false }: { includeInactive?: boolean } = {}): Promise<RequesterDepartment[]> {
+  const supabase = await createClient();
+  let query = supabase.from("requester_departments")
+    .select("id, name, code, is_active")
+    .order("name");
+  if (!includeInactive) query = query.eq("is_active", true);
+  const { data, error } = await query.returns<RequesterDepartment[]>();
+  if (error) throw new Error(`Could not load requester departments: ${error.message}`);
   return data ?? [];
 }
 
@@ -172,7 +186,14 @@ export async function getCcgBusinessHolidays(): Promise<BusinessHoliday[]> {
   return data ?? [];
 }
 
-async function getPagedTickets(selection: string, serviceTeamId?: number, createdAfter?: string) {
+type RequesterDepartmentFilter = number | "none";
+
+async function getPagedTickets(
+  selection: string,
+  serviceTeamId?: number,
+  createdAfter?: string,
+  requesterDepartmentFilter?: RequesterDepartmentFilter
+) {
   const supabase = await createClient();
   const pageSize = 1000;
   const allTickets: Ticket[] = [];
@@ -183,6 +204,8 @@ async function getPagedTickets(selection: string, serviceTeamId?: number, create
       .order("created_at", { ascending: false })
       .range(offset, offset + pageSize - 1);
     if (serviceTeamId !== undefined) query = query.eq("service_team_id", serviceTeamId);
+    if (requesterDepartmentFilter === "none") query = query.is("requester_department_id", null);
+    else if (requesterDepartmentFilter !== undefined) query = query.eq("requester_department_id", requesterDepartmentFilter);
     if (createdAfter) query = query.or(`created_at.gte.${createdAfter},reopened_at.gte.${createdAfter}`);
     const { data, error } = await query.returns<Ticket[]>();
     if (error) throw new Error(`Could not load tickets: ${error.message}`);
@@ -191,8 +214,8 @@ async function getPagedTickets(selection: string, serviceTeamId?: number, create
   }
 }
 
-export async function getDashboardTickets(serviceTeamId?: number) {
-  return getPagedTickets(dashboardTicketSelection, serviceTeamId);
+export async function getDashboardTickets(serviceTeamId?: number, requesterDepartmentFilter?: RequesterDepartmentFilter) {
+  return getPagedTickets(dashboardTicketSelection, serviceTeamId, undefined, requesterDepartmentFilter);
 }
 
 function isServiceDashboardMetrics(value: unknown): value is ServiceDashboardMetrics {
@@ -219,10 +242,15 @@ function isServiceDashboardMetrics(value: unknown): value is ServiceDashboardMet
       && typeof (category as Record<string, unknown>).count === "number");
 }
 
-export async function getServiceDashboardMetrics(serviceTeamId?: number): Promise<ServiceDashboardMetrics> {
+export async function getServiceDashboardMetrics(
+  serviceTeamId?: number,
+  requesterDepartmentFilter?: RequesterDepartmentFilter
+): Promise<ServiceDashboardMetrics> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_service_dashboard_metrics", {
-    p_service_team_id: serviceTeamId ?? null
+    p_service_team_id: serviceTeamId ?? null,
+    p_requester_department_id: typeof requesterDepartmentFilter === "number" ? requesterDepartmentFilter : null,
+    p_requester_department_is_null: requesterDepartmentFilter === "none"
   });
   if (error) throw new Error(`Could not load service dashboard metrics: ${error.message}`);
   const result: unknown = Array.isArray(data) ? data[0] : data;
@@ -364,7 +392,7 @@ export async function getTicket(id: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("tickets")
-    .select("id, ticket_no, title, description, status, priority, impact, urgency, reported_impact, reported_urgency, priority_reviewed_at, priority_reviewed_by, is_confidential, request_type, service_category, ccg_request_type, ccg_request_types, ccg_request_scope, ccg_procurement_in_scope, ccg_database_result, ccg_followup_type, ccg_followup_status, ccg_stage_due_at, ccg_vendor_expected_at, ccg_vendor_due_at, ccg_vendor_wait_started_at, ccg_vendor_wait_seconds, ccg_requester_wait_started_at, ccg_requester_wait_seconds, requester_id, assigned_to, service_team_id, service_team:service_teams(id, name, slug), resolution_notes, due_date, created_at, reopened_at, resolved_at, closed_at, first_response_at, updated_at, retention:ticket_retention(archived_at,delete_after)")
+    .select("id, ticket_no, title, description, status, priority, impact, urgency, reported_impact, reported_urgency, priority_reviewed_at, priority_reviewed_by, is_confidential, request_type, service_category, ccg_request_type, ccg_request_types, ccg_request_scope, ccg_procurement_in_scope, ccg_database_result, ccg_followup_type, ccg_followup_status, ccg_stage_due_at, ccg_vendor_expected_at, ccg_vendor_due_at, ccg_vendor_wait_started_at, ccg_vendor_wait_seconds, ccg_requester_wait_started_at, ccg_requester_wait_seconds, requester_id, assigned_to, service_team_id, asset_id, asset:assets(id, property_number, name, asset_type, brand, model, date_purchased, assigned_to, status, cubicle_or_location, department_id), requester_department_id, requester_department:requester_departments(id, name, code), location_snapshot, repeat_count, recurring_problem, overdue_flag, service_team:service_teams(id, name, slug), resolution_notes, due_date, created_at, reopened_at, resolved_at, closed_at, first_response_at, updated_at, retention:ticket_retention(archived_at,delete_after)")
     .eq("id", id)
     .single<Ticket & { retention?: { archived_at: string; delete_after: string } | null }>();
 
@@ -386,6 +414,8 @@ export async function getTicketFeedback(ticketId: string) {
 
 export async function getRelatedTickets(ticketId: string): Promise<RelatedTicket[]> {
   const supabase = await createClient();
+  const { profile } = await getCurrentContext();
+  const includeResolution = profile?.user_side === "employee" || profile?.user_side === "admin";
   const id = Number(ticketId);
   const { data: links, error: linksError } = await supabase
     .from("ticket_links")
@@ -400,7 +430,7 @@ export async function getRelatedTickets(ticketId: string): Promise<RelatedTicket
 
   const { data, error } = await supabase
     .from("tickets")
-    .select("id, ticket_no, title, status, priority")
+    .select(includeResolution ? "id, ticket_no, title, status, priority, resolution_notes" : "id, ticket_no, title, status, priority")
     .in("id", relatedIds)
     .order("created_at", { ascending: false })
     .returns<RelatedTicket[]>();
@@ -521,11 +551,71 @@ export async function getProfiles() {
   return data ?? [];
 }
 
+export async function getAssets() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("assets")
+    .select("id, property_number, name, description, asset_type, brand, model, date_purchased, assigned_to, cubicle_or_location, department_id, department:requester_departments(id, name, code), status")
+    .order("property_number").returns<Asset[]>();
+  if (error) throw new Error(`Could not load assets: ${error.message}`);
+  return data ?? [];
+}
+
+export async function getAssignableAssetUsers() {
+  const { profile } = await getCurrentContext();
+  if (!profile || profile.status !== "active" || !["employee", "admin"].includes(profile.user_side)) {
+    throw new Error("Only active service providers and administrators can list asset assignees.");
+  }
+  const adminClient = createAdminClient();
+  const { data, error } = await adminClient.from("profiles")
+    .select("id, full_name, email, user_side, status")
+    .eq("user_side", "client").eq("status", "active")
+    .order("full_name")
+    .returns<Array<Pick<Profile, "id" | "full_name" | "email" | "user_side" | "status">>>();
+  if (error) throw new Error(`Could not load active requesters for asset assignment: ${error.message}`);
+  return data ?? [];
+}
+
+export async function getAgentAvailability(serviceTeamId?: number | null) {
+  const supabase = await createClient();
+  let profileQuery = supabase.from("profiles")
+    .select("id,full_name,service_team_id,status")
+    .eq("user_side", "employee").eq("status", "active").order("full_name");
+  if (serviceTeamId !== undefined && serviceTeamId !== null) profileQuery = profileQuery.eq("service_team_id", serviceTeamId);
+  const { data: profiles, error: profilesError } = await profileQuery;
+  if (profilesError) throw new Error(`Could not load active agents: ${profilesError.message}`);
+  if (!profiles?.length) return [];
+  const { data: availability, error } = await supabase.from("agent_availability")
+    .select("user_id,status,last_seen_at").in("user_id", profiles.map((profile) => profile.id));
+  if (error) throw new Error(`Could not load agent availability: ${error.message}`);
+  const byId = new Map((availability ?? []).map((item) => [item.user_id, item]));
+  return profiles.map((profile) => ({
+    user_id: profile.id,
+    status: byId.get(profile.id)?.status ?? "offline",
+    last_seen_at: byId.get(profile.id)?.last_seen_at ?? null,
+    profiles: { full_name: profile.full_name, service_team_id: profile.service_team_id, status: profile.status }
+  }));
+}
+
+export async function getOnlineProviderCount() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_online_provider_count");
+  if (error) throw new Error(`Could not count online providers: ${error.message}`);
+  return typeof data === "number" ? data : 0;
+}
+
+export async function getTicketAutomationSettings() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("ticket_automation_config")
+    .select("max_open_tickets,repeat_threshold").eq("id", true).maybeSingle();
+  if (error) throw new Error(`Could not load ticket automation settings: ${error.message}`);
+  return { maxOpenTickets: data?.max_open_tickets ?? 10, repeatThreshold: data?.repeat_threshold ?? 3 };
+}
+
 export async function getManagedProfiles(): Promise<ManagedProfile[]> {
   const supabase = await createClient();
   const { data: profiles, error: profilesError } = await supabase
     .from("profiles")
-    .select("id, full_name, email, user_side, status, invitation_pending, service_team_id, service_team:service_teams(id, name, slug)")
+    .select("id, full_name, email, user_side, status, invitation_pending, service_team_id, service_team:service_teams(id, name, slug), requester_department_id, requester_department:requester_departments(id, name, code, is_active)")
     .order("full_name")
     .returns<Array<Omit<ManagedProfile, "employee_roles">>>();
 

@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { Activity, CalendarDays, CircleHelp, Gauge, Star, Users } from "lucide-react";
+import { KpiDashboard } from "@/components/dashboard/kpi-dashboard";
 import { getAssignableEmployees, getCurrentContext, getMyTicketFeedbackSummary, getPerformanceTickets, getTicketSlaPolicies } from "@/lib/data";
+import { getServiceDepartmentConfig } from "@/lib/service-departments";
 import { getTicketSlaIndicators } from "@/lib/utils";
 import type { Profile, Ticket, TicketSlaPolicy } from "@/lib/types";
 
@@ -101,6 +103,7 @@ export default async function PerformancePage() {
   const providerById = new Map(providers.map((provider) => [provider.id, provider]));
   providerById.set(profile.id, profile);
   const teamProviders = [...providerById.values()].filter((provider) => provider.status === "active");
+  const department = getServiceDepartmentConfig(profile.service_team?.slug, profile.service_team?.name);
   const providerIds = new Set(teamProviders.map((provider) => provider.id));
   const periodTickets = allTickets.filter((ticket) => {
     const activityStartedAt = ticket.reopened_at ?? ticket.created_at;
@@ -127,6 +130,13 @@ export default async function PerformancePage() {
         </div>
         <span className="inline-flex items-center gap-2 self-start rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-medium text-blue-100 sm:self-auto"><CalendarDays className="h-4 w-4" />Rolling 90 days</span>
       </header>
+
+      <KpiDashboard
+        agents={teamProviders.map((provider) => ({ id: provider.id, name: provider.full_name ?? provider.email ?? "Service provider" }))}
+        categories={department.categories.map(({ value }) => value)}
+        initialFrom={new Date(now - 29 * 86_400_000).toISOString().slice(0, 10)}
+        initialTo={new Date(now).toISOString().slice(0, 10)}
+      />
 
       <section aria-label="KPI summary" className="grid gap-4 md:grid-cols-3">
         <MetricCard label="Team KPI score" value={teamMetrics.score} detail={`${teamMetrics.assignedCount} assigned tickets in the period`} icon={Users} />

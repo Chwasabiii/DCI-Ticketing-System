@@ -65,7 +65,7 @@ export default async function TriageInboxPage({
     <div className="mx-auto max-w-[1400px] space-y-5">
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-accent">Staff workspace</p>
-        <h1 className="mt-1 text-3xl font-bold text-navy">Triage inbox</h1>
+        <h1 className="mt-1 text-3xl font-bold text-navy">Inbox</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
           Find tickets that need a decision or action. {profile.user_side === "employee" ? "IT Support providers can assign tickets and update status; other service providers can claim eligible tickets and use actions granted by their roles." : "Your access rules still limit which tickets appear."}
         </p>

@@ -424,13 +424,15 @@ export function TicketActions({
                   <textarea
                     name="resolution_notes"
                     rows={3}
-                    required={ticket.request_type === "incident_report" && nextStatus === "resolved"}
+                    required={nextStatus === "resolved"}
+                    minLength={nextStatus === "resolved" ? 10 : undefined}
+                    maxLength={5000}
                     defaultValue={ticket.resolution_notes ?? ""}
                     placeholder={ticket.request_type === "incident_report"
                       ? "Document the investigation, root cause, and corrective action before resolving."
                       : isCcgWorkflow
                         ? "Record the database result, requested quote or vendor search, and the response sent to the requester."
-                      : "Record what was done before marking resolved."}
+                      : "Record the root cause and fix before marking resolved."}
                     className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal focus-ring"
                   />
                 </label>

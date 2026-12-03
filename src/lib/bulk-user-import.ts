@@ -1,4 +1,4 @@
-import type { EmployeeRole, ServiceTeam, UserSide } from "@/lib/types";
+import type { EmployeeRole, RequesterDepartment, ServiceTeam, UserSide } from "@/lib/types";
 
 export const MAX_BULK_USER_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_BULK_USER_ROWS = 500;
@@ -10,6 +10,7 @@ export type BulkUserInputRow = {
   email: string;
   full_name: string;
   role: string;
+  requester_department: string;
   department: string;
   provider_roles: string;
   formulaFields?: string[];
@@ -19,6 +20,8 @@ export type BulkUserStatus = "ready" | "error" | "already_exists" | "invited" | 
 
 export type BulkUserPreviewRow = BulkUserInputRow & {
   user_side: UserSide | null;
+  requester_department_id: number | null;
+  requester_department_name: string | null;
   service_team_id: number | null;
   service_team_name: string | null;
   employee_roles: EmployeeRole[];
@@ -76,7 +79,7 @@ function matchProviderRoles(value: string, allowedRoles: EmployeeRole[]) {
 
 export function validateBulkUserRows(
   rows: BulkUserInputRow[],
-  options: { teams: ServiceTeam[]; roles: EmployeeRole[]; existingEmails?: Set<string> }
+  options: { teams: ServiceTeam[]; requesterDepartments: RequesterDepartment[]; roles: EmployeeRole[]; existingEmails?: Set<string> }
 ): BulkUserPreviewRow[] {
   const emailCounts = new Map<string, number>();
   for (const row of rows) {
@@ -93,6 +96,7 @@ export function validateBulkUserRows(
       ["email", row.email],
       ["full_name", row.full_name],
       ["role", row.role],
+      ["requester_department", row.requester_department],
       ["department", row.department],
       ["provider_roles", row.provider_roles]
     ] as const) {
@@ -109,7 +113,21 @@ export function validateBulkUserRows(
     if (!accountType) errors.push("Role must be End user, Service provider, or Admin.");
 
     let serviceTeam: ServiceTeam | undefined;
+    let requesterDepartment: RequesterDepartment | undefined;
     let employeeRoles: EmployeeRole[] = [];
+    if (accountType === "client") {
+      if (!row.requester_department.trim()) errors.push("Requester department is required for end users.");
+      else {
+        requesterDepartment = options.requesterDepartments.find((department) =>
+          department.name.toLocaleLowerCase() === row.requester_department.trim().toLocaleLowerCase()
+          || department.code?.toLocaleLowerCase() === row.requester_department.trim().toLocaleLowerCase()
+        );
+        if (!requesterDepartment) errors.push(`Unknown requester department: ${row.requester_department.trim()}.`);
+      }
+    } else if (row.requester_department.trim()) {
+      errors.push("Requester department must be blank for service providers and admins.");
+    }
+
     if (accountType === "employee") {
       if (!row.department.trim()) errors.push("Department is required for service providers.");
       else {
@@ -142,6 +160,8 @@ export function validateBulkUserRows(
       email,
       full_name: fullName,
       user_side: accountType,
+      requester_department_id: requesterDepartment?.id ?? null,
+      requester_department_name: requesterDepartment?.name ?? null,
       service_team_id: serviceTeam?.id ?? null,
       service_team_name: serviceTeam?.name ?? null,
       employee_roles: employeeRoles,

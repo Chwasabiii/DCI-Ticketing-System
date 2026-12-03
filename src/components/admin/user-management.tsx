@@ -7,7 +7,7 @@ import { deactivateUser, reactivateUser, resendUserInvitation, updateManagedUser
 import { Badge } from "@/components/ui/badge";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 import { useConfirmDialog } from "@/components/ui/use-confirm-dialog";
-import type { EmployeeRole, ManagedProfile, ServiceTeam, UserSide } from "@/lib/types";
+import type { EmployeeRole, ManagedProfile, RequesterDepartment, ServiceTeam, UserSide } from "@/lib/types";
 
 type RoleOption = { id: number; name: EmployeeRole };
 type ManagementResult = { success?: string; error?: string };
@@ -16,11 +16,13 @@ export function UserManagement({
   users,
   roles,
   teams,
+  departments,
   currentUserId
 }: {
   users: ManagedProfile[];
   roles: RoleOption[];
   teams: ServiceTeam[];
+  departments: RequesterDepartment[];
   currentUserId: string;
 }) {
   const router = useRouter();
@@ -224,7 +226,7 @@ export function UserManagement({
               <div className="min-w-0"><p className="truncate font-semibold text-navy">{user.full_name ?? "Name not set"}{isSelf && <span className="ml-2 text-xs font-normal text-slate-500">You</span>}</p><p className="truncate text-xs text-slate-500">{user.email ?? "No email"}</p></div>
               <Badge value={isActive ? "active" : "inactive"} />
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-2"><Badge value={accountTypeLabel(user.user_side)} />{user.service_team && <Badge value={user.service_team.name} className="normal-case tracking-normal" />}{user.employee_roles.map((role) => <Badge key={role} value={role} className="normal-case tracking-normal" />)}{user.invitation_pending && <span className="text-xs font-medium text-amber-700">Invitation pending</span>}</div>
+            <div className="mt-3 flex flex-wrap items-center gap-2"><Badge value={accountTypeLabel(user.user_side)} />{user.service_team && <Badge value={user.service_team.name} className="normal-case tracking-normal" />}{user.requester_department && <Badge value={user.requester_department.name} className="normal-case tracking-normal" />}{user.employee_roles.map((role) => <Badge key={role} value={role} className="normal-case tracking-normal" />)}{user.invitation_pending && <span className="text-xs font-medium text-amber-700">Invitation pending</span>}</div>
             <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
               {!isSelf && <button type="button" onClick={() => { setEditing(user); setError(null); setNotice(null); }} disabled={busyId === user.id} className="min-h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50">Edit account</button>}
               <button type="button" onClick={() => void handleStatus(user)} disabled={isSelf || busyId === user.id} className="min-h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50 disabled:opacity-50">{busyId === user.id ? <span className="inline-flex items-center gap-1.5"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />Saving…</span> : isActive ? "Deactivate" : "Restore access"}</button>
@@ -235,11 +237,12 @@ export function UserManagement({
         {filteredUsers.length === 0 && <p className="px-4 py-10 text-center text-sm text-slate-500">No accounts match these filters.</p>}
       </div>
       <div role="region" tabIndex={0} className="hidden overscroll-x-contain overflow-x-auto sm:block" aria-label="User accounts; swipe horizontally to see all columns">
-        <table className="min-w-[720px] w-full divide-y divide-slate-100 text-sm">
+        <table className="min-w-[860px] w-full divide-y divide-slate-100 text-sm">
           <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
             <tr>
               <th className="px-4 py-3">Name / Email</th>
               <th className="px-4 py-3">Account type</th>
+              <th className="px-4 py-3">Requester department</th>
               <th className="px-4 py-3">Service team / roles</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Actions</th>
@@ -247,7 +250,7 @@ export function UserManagement({
           </thead>
           <tbody className="divide-y divide-slate-100">
             {filteredUsers.length === 0 && (
-              <tr><td className="px-4 py-8 text-center text-slate-500" colSpan={5}>No accounts match these filters.</td></tr>
+              <tr><td className="px-4 py-8 text-center text-slate-500" colSpan={6}>No accounts match these filters.</td></tr>
             )}
             {visibleUsers.map((user) => {
               const isSelf = user.id === currentUserId;
@@ -260,6 +263,11 @@ export function UserManagement({
                     {user.invitation_pending && <p className="mt-1 text-xs font-medium text-amber-700">Invitation pending</p>}
                   </td>
                   <td className="px-4 py-4"><Badge value={accountTypeLabel(user.user_side)} /></td>
+                  <td className="px-4 py-4">
+                    {user.requester_department
+                      ? <Badge value={`${user.requester_department.name}${user.requester_department.code ? ` (${user.requester_department.code})` : ""}`} className="normal-case tracking-normal" />
+                      : user.user_side === "client" ? <span className="text-amber-700">Needs department</span> : <span className="text-slate-400">—</span>}
+                  </td>
                   <td className="px-4 py-4">
                     {user.employee_roles.length || user.service_team ? (
                       <div className="flex max-w-sm flex-wrap gap-1.5">
@@ -303,6 +311,7 @@ export function UserManagement({
           user={editing}
           roles={roles}
           teams={teams}
+          departments={departments}
           saving={busyId === editing.id}
           onClose={() => setEditing(null)}
           onSubmit={handleEdit}
@@ -320,6 +329,7 @@ function EditManagedUserForm({
   user,
   roles,
   teams,
+  departments,
   saving,
   onClose,
   onSubmit
@@ -327,12 +337,14 @@ function EditManagedUserForm({
   user: ManagedProfile;
   roles: RoleOption[];
   teams: ServiceTeam[];
+  departments: RequesterDepartment[];
   saving: boolean;
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>, userId: string, side: UserSide) => void;
 }) {
   const [side, setSide] = useState<UserSide>(user.user_side);
   const [teamId, setTeamId] = useState(String(user.service_team_id ?? teams.find((team) => team.slug === "it-support")?.id ?? ""));
+  const [departmentId, setDepartmentId] = useState(String(user.requester_department_id ?? ""));
   const [selectedRoles, setSelectedRoles] = useState<number[]>(
     roles.filter((role) => user.employee_roles.includes(role.name)).map((role) => role.id)
   );
@@ -359,6 +371,15 @@ function EditManagedUserForm({
             <option value="admin">Admin</option>
           </select>
         </label>
+        {side === "client" && (
+          <label className="grid gap-2 text-sm font-semibold text-slate-700">
+            Requester department
+            <select name="requester_department_id" value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} required disabled={saving} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal focus-ring">
+              <option value="">Select a requester department</option>
+              {departments.map((department) => <option key={department.id} value={department.id} disabled={!department.is_active && String(department.id) !== departmentId}>{department.name}{department.code ? ` (${department.code})` : ""}{department.is_active ? "" : " · Inactive"}</option>)}
+            </select>
+          </label>
+        )}
         {side === "employee" && (
           <>
           <label className="grid gap-2 text-sm font-semibold text-slate-700">

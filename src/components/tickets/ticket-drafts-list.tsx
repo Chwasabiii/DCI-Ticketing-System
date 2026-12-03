@@ -9,12 +9,17 @@ import { formatDateTime } from "@/lib/utils";
 export function TicketDraftsList() {
   const [drafts, setDrafts] = useState<TicketDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    const refreshDrafts = () => setDrafts(readTicketDrafts());
+    const refreshDrafts = () => {
+      setDrafts(readTicketDrafts());
+      setLoaded(true);
+    };
     refreshDrafts();
     window.addEventListener("storage", refreshDrafts);
     return () => window.removeEventListener("storage", refreshDrafts);
   }, []);
+  if (!loaded || (drafts.length === 0 && !error)) return null;
   return <section className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5">
     <div><h2 className="font-bold text-navy">Your saved drafts</h2><p className="mt-1 text-sm text-slate-600">Drafts saved on this device appear here.</p></div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

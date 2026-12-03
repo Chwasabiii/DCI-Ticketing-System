@@ -26,6 +26,15 @@ export async function POST(request: Request) {
   const body = payload as Record<string, unknown>;
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const description = typeof body.description === "string" ? body.description.trim() : "";
+  const category = typeof body.service_category === "string" ? body.service_category : null;
+  const rawAssetId = body.asset_id;
+  const assetId = typeof rawAssetId === "string" && /^\d+$/.test(rawAssetId) ? Number(rawAssetId)
+    : typeof rawAssetId === "number" && Number.isSafeInteger(rawAssetId) && rawAssetId > 0 ? rawAssetId : null;
+  const ccgRequestType = typeof body.ccg_request_type === "string" ? body.ccg_request_type : null;
+  const ccgRequestTypes = Array.isArray(body.ccg_request_types)
+    ? body.ccg_request_types.filter((item): item is string => typeof item === "string" && ["unit_rate", "vendor_list", "tor_contracts"].includes(item))
+    : ccgRequestType ? [ccgRequestType] : [];
+  const teamSlug = body.team_slug === "it-support" || body.team_slug === "cost-control" ? body.team_slug : null;
 
   if (title.length < 8 || title.length > 200 || description.length > 10000) {
     return NextResponse.json({ tickets: [] }, { headers: noStore });
@@ -38,6 +47,22 @@ export async function POST(request: Request) {
   if (error) {
     return NextResponse.json({ error: "Similar tickets could not be checked." }, { status: 503, headers: noStore });
   }
-
-  return NextResponse.json({ tickets: data ?? [] }, { headers: noStore });
+  const resolvedQuery = teamSlug === "cost-control"
+    ? supabase.rpc("find_similar_resolved_ccg_tickets", {
+      p_title: title,
+      p_ccg_request_types: ccgRequestTypes,
+      p_team_slug: teamSlug
+    })
+    : supabase.rpc("find_similar_resolved_tickets", {
+      p_title: title,
+      p_service_category: category,
+      p_asset_id: assetId,
+      p_ccg_request_type: ccgRequestType,
+      p_team_slug: teamSlug
+    });
+  const { data: resolvedTickets, error: resolvedError } = await resolvedQuery;
+  if (resolvedError) {
+    return NextResponse.json({ error: "Resolved tickets could not be checked. Apply the latest requester dashboard migration." }, { status: 503, headers: noStore });
+  }
+  return NextResponse.json({ tickets: data ?? [], resolvedTickets: resolvedTickets ?? [] }, { headers: noStore });
 }

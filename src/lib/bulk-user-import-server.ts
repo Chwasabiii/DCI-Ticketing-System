@@ -2,14 +2,15 @@ import "server-only";
 
 import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
-import type { EmployeeRole, ServiceTeam } from "./types";
+import type { EmployeeRole, RequesterDepartment, ServiceTeam } from "./types";
 import {
   getBulkUploadFileError,
   MAX_BULK_USER_ROWS,
   type BulkUserInputRow
 } from "./bulk-user-import";
 
-const templateHeaders = ["email", "full_name", "role", "department", "provider_roles"];
+const templateHeaders = ["email", "full_name", "role", "requester_department", "department", "provider_roles"];
+const requiredHeaders = ["email", "full_name", "role", "department", "provider_roles"];
 
 function cellText(cell: ExcelJS.Cell, formulaFields: string[], field: string) {
   const value = cell.value;
@@ -62,11 +63,11 @@ export async function parseBulkUserFile(file: File): Promise<BulkUserInputRow[]>
     });
     return found;
   });
-  if (headers.some((column) => column === 0)) {
-    throw new Error(`Include these columns in the header row: ${templateHeaders.join(", ")}.`);
+  if (requiredHeaders.some((expected) => headers[templateHeaders.indexOf(expected)] === 0)) {
+    throw new Error(`Include these columns in the header row: ${requiredHeaders.join(", ")}. requester_department is also supported.`);
   }
 
-  const columnNames = new Map(headers.map((column, index) => [column, templateHeaders[index]]));
+  const columnNames = new Map(headers.flatMap((column, index) => column ? [[column, templateHeaders[index]] as [number, string]] : []));
   const parsedRows: BulkUserInputRow[] = [];
   worksheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
     if (rowNumber === 1) return;
@@ -81,6 +82,7 @@ export async function parseBulkUserFile(file: File): Promise<BulkUserInputRow[]>
       email: values.email ?? "",
       full_name: values.full_name ?? "",
       role: values.role ?? "",
+      requester_department: values.requester_department ?? "",
       department: values.department ?? "",
       provider_roles: values.provider_roles ?? "",
       formulaFields
@@ -105,7 +107,7 @@ function excelColumn(column: number) {
   return result;
 }
 
-export async function createBulkUserTemplate(teams: ServiceTeam[], roles: EmployeeRole[]) {
+export async function createBulkUserTemplate(teams: ServiceTeam[], requesterDepartments: RequesterDepartment[], roles: EmployeeRole[]) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "PMSG Desk";
   workbook.created = new Date();
@@ -114,6 +116,7 @@ export async function createBulkUserTemplate(teams: ServiceTeam[], roles: Employ
     { header: "email", key: "email", width: 32 },
     { header: "full_name", key: "full_name", width: 28 },
     { header: "role", key: "role", width: 22 },
+    { header: "requester_department", key: "requester_department", width: 28 },
     { header: "department", key: "department", width: 32 },
     { header: "provider_roles", key: "provider_roles", width: 34 }
   ];
@@ -121,6 +124,7 @@ export async function createBulkUserTemplate(teams: ServiceTeam[], roles: Employ
     email: "alex.user@example.com",
     full_name: "Alex Example",
     role: "End user",
+    requester_department: requesterDepartments.find((department) => department.name === "Accounting")?.name ?? requesterDepartments[0]?.name ?? "",
     department: "",
     provider_roles: ""
   });
@@ -128,17 +132,20 @@ export async function createBulkUserTemplate(teams: ServiceTeam[], roles: Employ
     email: "jordan.provider@example.com",
     full_name: "Jordan Example",
     role: "Service provider",
+    requester_department: "",
     department: teams.find((team) => team.slug === "it-support")?.name ?? "",
     provider_roles: roles.includes("Personnel") ? "Personnel" : roles[0] ?? ""
   });
-  worksheet.autoFilter = { from: "A1", to: "E1" };
+  worksheet.autoFilter = { from: "A1", to: "F1" };
   worksheet.getRow(1).font = { bold: true };
-  worksheet.getCell("E1").note = "For service providers, list one or more provider roles separated by semicolons. Leave blank for end users and admins.";
+  worksheet.getCell("D1").note = "Required for end users. Leave blank for service providers and admins.";
+  worksheet.getCell("E1").note = "Service team for service providers. Leave blank for end users and admins.";
+  worksheet.getCell("F1").note = "For service providers, list one or more provider roles separated by semicolons. Leave blank for end users and admins.";
   worksheet.views = [{ state: "frozen", ySplit: 1 }];
 
   const optionsSheet = workbook.addWorksheet("Options");
   optionsSheet.state = "hidden";
-  ["Account types", "Departments"].forEach((header, index) => {
+  ["Account types", "Service teams", "Requester departments"].forEach((header, index) => {
     optionsSheet.getCell(1, index + 1).value = header;
   });
   ["End user", "Service provider", "Admin"].forEach((value, index) => {
@@ -147,9 +154,15 @@ export async function createBulkUserTemplate(teams: ServiceTeam[], roles: Employ
   teams.forEach((team, index) => {
     optionsSheet.getCell(index + 2, 2).value = team.name;
   });
+  requesterDepartments.forEach((department, index) => {
+    optionsSheet.getCell(index + 2, 3).value = department.name;
+  });
   workbook.definedNames.add("'Options'!$A$2:$A$4", "AccountTypes");
   if (teams.length) {
-    workbook.definedNames.add(`'Options'!$B$2:$B$${teams.length + 1}`, "Departments");
+    workbook.definedNames.add(`'Options'!$B$2:$B$${teams.length + 1}`, "ServiceTeams");
+  }
+  if (requesterDepartments.length) {
+    workbook.definedNames.add(`'Options'!$C$2:$C$${requesterDepartments.length + 1}`, "RequesterDepartments");
   }
 
   for (let rowNumber = 2; rowNumber <= MAX_BULK_USER_ROWS + 1; rowNumber += 1) {
@@ -161,11 +174,21 @@ export async function createBulkUserTemplate(teams: ServiceTeam[], roles: Employ
       errorTitle: "Choose an account type",
       error: "Select an account type from the list."
     };
-    if (teams.length) {
+    if (requesterDepartments.length) {
       worksheet.getCell(`${excelColumn(4)}${rowNumber}`).dataValidation = {
         type: "list",
         allowBlank: true,
-        formulae: ["=Departments"],
+        formulae: ["=RequesterDepartments"],
+        showErrorMessage: true,
+        errorTitle: "Choose a requester department",
+        error: "Select a requester department from the list."
+      };
+    }
+    if (teams.length) {
+      worksheet.getCell(`${excelColumn(5)}${rowNumber}`).dataValidation = {
+        type: "list",
+        allowBlank: true,
+        formulae: ["=ServiceTeams"],
         showErrorMessage: true,
         errorTitle: "Choose a department",
         error: "Select a department from the list."

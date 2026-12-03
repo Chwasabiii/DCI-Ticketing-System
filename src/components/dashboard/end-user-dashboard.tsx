@@ -11,9 +11,14 @@ import {
   FileEdit,
   Plus,
   RefreshCw,
+  Users,
   Ticket as TicketIcon
 } from "lucide-react";
-import type { Ticket, TicketSlaPolicy } from "@/lib/types";
+import { Laptop } from "lucide-react";
+import { updateTicketStatus } from "@/lib/actions";
+import type { RequesterTicketFilter } from "@/lib/requester-dashboard";
+import { filterRequesterTickets, formatElapsedSince, getRequesterTicketCounts } from "@/lib/requester-dashboard";
+import type { Asset, RequesterDepartment, Ticket, TicketSlaPolicy } from "@/lib/types";
 import { readTicketDrafts, type TicketDraft } from "@/lib/ticket-drafts";
 import { formatDate, formatDateTime, getTicketResolutionDueLabel } from "@/lib/utils";
 
@@ -40,13 +45,21 @@ function StatCard({
   value,
   icon: Icon,
   tone,
-  href
+  href,
+  onClick,
+  active = false,
+  detail,
+  tooltip
 }: {
   label: string;
   value: number | string;
   icon: typeof TicketIcon;
   tone: string;
   href?: string;
+  onClick?: () => void;
+  active?: boolean;
+  detail?: string;
+  tooltip?: string;
 }) {
   const content = (
     <>
@@ -55,31 +68,28 @@ function StatCard({
         <span className={`grid h-10 w-10 place-items-center rounded-xl ${tone}`}><Icon className="h-5 w-5" /></span>
       </span>
       <span className="mt-3 block text-3xl font-bold tracking-tight text-navy">{value}</span>
+      {detail && <span className="mt-1 block text-sm leading-5 text-slate-600">{detail}</span>}
     </>
   );
-  const className = "rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(20,40,75,0.035)] sm:p-5";
-  return href
-    ? <Link href={href} className={`${className} transition hover:-translate-y-0.5 hover:shadow-soft focus-ring`}>{content}</Link>
-    : <div className={className}>{content}</div>;
-}
-
-function LoadingPanel({ label }: { label: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5" aria-busy="true">
-      <p className="text-sm font-semibold text-slate-600">{label}</p>
-      <div className="mt-4 h-10 animate-pulse rounded-lg bg-slate-100" />
-      <span className="sr-only">Loading {label.toLocaleLowerCase()}…</span>
-    </div>
-  );
+  const className = `flex min-h-32 flex-col rounded-2xl border p-4 text-left shadow-[0_4px_18px_rgba(20,40,75,0.035)] sm:p-5 ${active ? "border-accent ring-2 ring-blue-100" : "border-slate-200/80"}`;
+  return onClick
+    ? <button type="button" aria-pressed={active} onClick={onClick} title={tooltip} className={`${className} transition hover:-translate-y-0.5 hover:shadow-soft focus-ring`}>{content}</button>
+    : href
+      ? <Link href={href} title={tooltip} className={`${className} transition hover:-translate-y-0.5 hover:shadow-soft focus-ring`}>{content}</Link>
+      : <div title={tooltip} className={className}>{content}</div>;
 }
 
 export function EndUserDashboard({
   name,
+  department,
+  assets = [],
   tickets = [],
   slaPolicies = [],
   loadError = null
 }: {
   name: string | null;
+  department?: Pick<RequesterDepartment, "id" | "name" | "code"> | null;
+  assets?: Asset[];
   tickets?: Ticket[];
   slaPolicies?: TicketSlaPolicy[];
   loadError?: string | null;
@@ -87,6 +97,13 @@ export function EndUserDashboard({
   const [drafts, setDrafts] = useState<TicketDraft[]>([]);
   const [draftsLoaded, setDraftsLoaded] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [onlineProviders, setOnlineProviders] = useState<number | null>(null);
+  const [ticketFilter, setTicketFilter] = useState<RequesterTicketFilter>("all");
+  const [reviewTicketId, setReviewTicketId] = useState<string | null>(null);
+  const [reopenReason, setReopenReason] = useState("");
+  const [ticketActionPending, setTicketActionPending] = useState(false);
+  const [ticketActionMessage, setTicketActionMessage] = useState<string | null>(null);
+  const [ticketActionError, setTicketActionError] = useState<string | null>(null);
 
   // Drafts live in localStorage, so hydrate them only in the browser and refresh on cross-tab edits.
   useEffect(() => {
@@ -99,14 +116,59 @@ export function EndUserDashboard({
     return () => window.removeEventListener("storage", refreshDrafts);
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const refreshOnlineCount = async () => {
+      try {
+        const response = await fetch("/api?resource=online-provider-count", { cache: "no-store" });
+        if (!response.ok) return;
+        const payload = await response.json() as { count?: unknown };
+        if (active && typeof payload.count === "number" && Number.isInteger(payload.count) && payload.count >= 0) {
+          setOnlineProviders(payload.count);
+        }
+      } catch {
+        // Keep the last known count if a poll temporarily fails.
+      }
+    };
+    void refreshOnlineCount();
+    const interval = window.setInterval(() => void refreshOnlineCount(), 45_000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, []);
+
+  const counts = getRequesterTicketCounts(tickets);
   const pendingTickets = tickets.filter((ticket) => activeStatuses.has(ticket.status));
-  const completedTickets = tickets.filter((ticket) => ticket.status === "resolved" || ticket.status === "closed");
-  const rejectedTickets = tickets.filter((ticket) => ticket.status === "rejected");
   const needsReply = tickets.filter((ticket) => ticket.status === "waiting_for_info");
-  const needsResolutionReview = tickets.filter((ticket) => ticket.status === "resolved");
-  const attentionTickets = [...needsReply, ...needsResolutionReview].slice(0, 4);
-  const recentTickets = tickets.slice(0, 5);
+  const needsResolutionReview = tickets.filter((ticket) => ticket.status === "resolved")
+    .sort((left, right) => Date.parse(left.resolved_at ?? left.updated_at ?? "") - Date.parse(right.resolved_at ?? right.updated_at ?? ""));
+  const attentionTickets = [...needsResolutionReview, ...needsReply].slice(0, 6);
+  const visibleTickets = filterRequesterTickets(tickets, ticketFilter);
+  const recentTickets = visibleTickets.slice(0, 5);
+  const responseTargets = {
+    high: slaPolicies.find((policy) => policy.priority_group === "high")?.first_response_business_days,
+    standard: slaPolicies.find((policy) => policy.priority_group === "standard")?.first_response_business_days
+  };
+  const responseTargetLabel = `First response target: high priority ${responseTargets.high ?? "—"} business days; standard priority ${responseTargets.standard ?? "—"} business days.`;
   const firstName = name?.trim().split(/\s+/)[0];
+
+  async function updateRequesterTicket(ticketId: string | number, status: "closed" | "open", reason?: string) {
+    setTicketActionPending(true);
+    setTicketActionError(null);
+    setTicketActionMessage(null);
+    const formData = new FormData();
+    formData.set("ticket_id", String(ticketId));
+    formData.set("status", status);
+    if (reason) formData.set("reopen_reason", reason);
+    const result = await updateTicketStatus(formData);
+    setTicketActionPending(false);
+    if ("error" in result) {
+      setTicketActionError(result.error ?? "The ticket could not be updated.");
+      return;
+    }
+    setReviewTicketId(null);
+    setReopenReason("");
+    setTicketActionMessage(status === "closed" ? "Resolution confirmed." : "Ticket reopened. The service provider has been notified.");
+    window.location.reload();
+  }
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-6">
@@ -128,6 +190,32 @@ export function EndUserDashboard({
         </div>
       </header>
 
+      <section aria-labelledby="workstation-title" className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_4px_18px_rgba(20,40,75,0.035)] sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="workstation-title" className="text-lg font-bold text-navy">My workstation</h2>
+            <p className="mt-1 text-sm text-slate-600">Requester department: <span className="font-semibold text-slate-800">{department?.name ?? "Not set"}</span></p>
+          </div>
+          {assets.length > 0 && <Laptop className="h-5 w-5 text-accent" aria-hidden="true" />}
+        </div>
+        {!department && <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Your requester department is not set. Please ask an administrator to update your profile; a department is required to submit new tickets.</p>}
+        {assets.length === 0
+          ? <p className="mt-4 text-sm text-slate-500">No hardware is currently assigned to you.</p>
+          : <ul className="mt-4 grid gap-3 md:grid-cols-2">
+            {assets.map((asset) => {
+              const model = [asset.brand, asset.model].filter(Boolean).join(" ");
+              return <li key={asset.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-semibold text-navy">{model || asset.name}</p>
+                  <p className="mt-1 text-xs text-slate-500">{asset.asset_type.replaceAll("_", " ")} · Property no. {asset.property_number}</p>
+                  <p className="mt-1 text-sm text-slate-600">Location: {asset.cubicle_or_location || "Not recorded"}</p>
+                </div>
+                <Link href={`/tickets/new?team=it-support&asset_id=${asset.id}`} className="focus-ring inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 px-3 text-sm font-semibold text-accent hover:bg-blue-100">Report a problem with this</Link>
+              </li>;
+            })}
+          </ul>}
+      </section>
+
       {loadError && (
         <section role="alert" className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-900 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -141,17 +229,17 @@ export function EndUserDashboard({
       )}
 
       {!loadError && <section aria-label="Your request summary" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <StatCard label="All requests" value={tickets.length} icon={TicketIcon} tone="bg-blue-50 text-accent" href="/tickets" />
-        <StatCard label="Pending" value={pendingTickets.length} icon={Clock3} tone="bg-amber-50 text-amber-800" href="/tickets" />
-        <StatCard label="Completed" value={completedTickets.length} icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" href="/tickets" />
-        <StatCard label="Rejected" value={rejectedTickets.length} icon={AlertCircle} tone="bg-rose-50 text-rose-700" href="/tickets" />
-        {draftsLoaded
-          ? <StatCard label="Saved drafts" value={drafts.length} icon={FileEdit} tone="bg-violet-50 text-violet-700" href="/tickets" />
-          : <LoadingPanel label="Saved drafts" />}
+        <StatCard label="All requests" value={counts.all} icon={TicketIcon} tone="bg-blue-50 text-accent" onClick={() => setTicketFilter("all")} active={ticketFilter === "all"} />
+        <StatCard label="In progress" value={counts.inProgress} icon={Clock3} tone="bg-amber-50 text-amber-800" detail="Waiting on the support team" onClick={() => setTicketFilter("in-progress")} active={ticketFilter === "in-progress"} />
+        <StatCard label="Awaiting your confirmation" value={counts.awaitingConfirmation} icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" onClick={() => setTicketFilter("awaiting-confirmation")} active={ticketFilter === "awaiting-confirmation"} />
+        <StatCard label="Completed" value={counts.completed} icon={CheckCircle2} tone="bg-blue-50 text-blue-700" onClick={() => setTicketFilter("completed")} active={ticketFilter === "completed"} />
+        {counts.rejected > 0 && <StatCard label="Rejected" value={counts.rejected} icon={AlertCircle} tone="bg-rose-50 text-rose-700" onClick={() => setTicketFilter("rejected")} active={ticketFilter === "rejected"} />}
+        <StatCard label="Support status" value={onlineProviders === null ? "Checking availability" : onlineProviders > 0 ? "Agents available" : "No providers online"} icon={Users} tone={onlineProviders ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-700"} detail={onlineProviders === null ? "Checking current availability." : onlineProviders > 0 ? `${onlineProviders} currently online.` : "Your request is queued and will be picked up when one is available."} tooltip={responseTargetLabel} />
       </section>}
 
-      {!loadError && attentionTickets.length > 0 && (
-        <section aria-labelledby="request-attention-title" className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5">
+      {ticketActionMessage && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{ticketActionMessage}</p>}
+      {ticketActionError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900">{ticketActionError}</p>}
+      {attentionTickets.length > 0 && <section aria-labelledby="request-attention-title" className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5">
           <div className="flex items-start gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-amber-800 shadow-sm"><AlertCircle className="h-5 w-5" /></span>
             <div className="min-w-0 flex-1">
@@ -162,21 +250,37 @@ export function EndUserDashboard({
                   <li key={ticket.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold text-navy">{ticket.title}</span>
-                      <span className="mt-0.5 block text-xs text-slate-600">{ticket.ticket_no ?? `Ticket #${ticket.id}`} · {ticket.status === "resolved" ? "Review the resolution" : "Please reply to the support team"}</span>
+                      <span className="mt-0.5 block text-sm text-slate-700">{ticket.ticket_no ?? `Ticket #${ticket.id}`} · {ticket.status === "resolved" ? `Resolved by ${ticket.assignee?.full_name ?? "your service provider"}, ${formatElapsedSince(ticket.resolved_at)}` : "Please reply to the support team"}</span>
                     </span>
-                    <Link href={`/tickets/${ticket.id}`} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-white px-3 text-xs font-bold text-accent ring-1 ring-amber-200 hover:bg-amber-100">
-                      {ticket.status === "resolved" ? "Review request" : "Open and reply"} <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
+                    <span className="flex flex-wrap items-center gap-2">
+                      {ticket.status === "resolved" && <>
+                        <button type="button" disabled={ticketActionPending} onClick={() => void updateRequesterTicket(ticket.id, "closed")} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">Confirm resolved</button>
+                        <button type="button" disabled={ticketActionPending} onClick={() => { setReviewTicketId(String(ticket.id)); setReopenReason(""); setTicketActionError(null); }} className="min-h-10 rounded-lg border border-amber-300 bg-white px-3 text-xs font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-50">Reopen</button>
+                      </>}
+                      <Link href={`/tickets/${ticket.id}`} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg bg-white px-3 text-xs font-bold text-accent ring-1 ring-amber-200 hover:bg-amber-100">
+                        {ticket.status === "resolved" ? "Review request" : "Open and reply"} <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </span>
                   </li>
                 ))}
               </ul>
             </div>
           </div>
+      </section>}
+      {reviewTicketId && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setReviewTicketId(null); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="reopen-ticket-title" className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+          <h2 id="reopen-ticket-title" className="text-lg font-bold text-navy">Reopen this request?</h2>
+          <p className="mt-1 text-sm text-slate-600">Tell the service provider what still needs attention.</p>
+          <form className="mt-4 grid gap-3" onSubmit={(event) => { event.preventDefault(); const ticket = tickets.find((item) => String(item.id) === reviewTicketId); if (ticket) void updateRequesterTicket(ticket.id, "open", reopenReason.trim()); }}>
+            <label className="grid gap-1 text-sm font-semibold text-slate-700">Reason <textarea autoFocus required minLength={5} maxLength={1000} value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} rows={3} className="rounded-lg border border-slate-300 p-3 text-sm font-normal focus-ring" placeholder="What still needs to be fixed?" /></label>
+            {ticketActionError && <p role="alert" className="text-sm text-rose-800">{ticketActionError}</p>}
+            <div className="flex justify-end gap-2"><button type="button" onClick={() => setReviewTicketId(null)} className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold">Cancel</button><button type="submit" disabled={ticketActionPending || reopenReason.trim().length < 5} className="min-h-10 rounded-lg bg-accent px-4 text-sm font-bold text-white disabled:opacity-50">{ticketActionPending ? "Reopening…" : "Reopen request"}</button></div>
+          </form>
         </section>
-      )}
+      </div>}
 
-      <div className="grid items-stretch gap-5 lg:grid-cols-3">
-        <section aria-labelledby="drafts-title" className="rounded-2xl border border-violet-200 bg-white p-4 shadow-[0_4px_18px_rgba(20,40,75,0.035)] sm:p-5">
+      <div className={`grid items-stretch gap-5 ${!draftsLoaded || drafts.length > 0 ? "lg:grid-cols-3" : "lg:grid-cols-1"}`}>
+        {(!draftsLoaded || drafts.length > 0) && <section aria-labelledby="drafts-title" className="rounded-2xl border border-violet-200 bg-white p-4 shadow-[0_4px_18px_rgba(20,40,75,0.035)] sm:p-5">
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 text-violet-700"><FileEdit className="h-5 w-5" /></span>
             <div><h2 id="drafts-title" className="font-bold text-navy">Saved drafts</h2><p className="text-xs text-slate-500">Saved on this device</p></div>
@@ -199,9 +303,9 @@ export function EndUserDashboard({
               <Link href="/tickets/new" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">Start a request <ArrowRight className="h-4 w-4" /></Link>
             </div>
           )}
-        </section>
+        </section>}
 
-        <section aria-label="Quick links" className="grid gap-3 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-2">
+        <section aria-label="Quick links" className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-2 ${!draftsLoaded || drafts.length > 0 ? "lg:col-span-2" : "lg:col-span-1"}`}>
           <Link href="/it-support" className="group flex min-h-28 items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm transition hover:border-blue-300 hover:shadow-soft">
             <span className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-accent"><TicketIcon className="h-5 w-5" /></span><span><span className="block text-sm font-bold text-navy">IT Support</span><span className="mt-0.5 block text-xs text-slate-500">Devices, systems, access</span></span></span><ArrowRight className="h-4 w-4 shrink-0 text-accent transition-transform group-hover:translate-x-1" />
           </Link>
@@ -223,7 +327,10 @@ export function EndUserDashboard({
               <p className="text-xs font-bold uppercase tracking-[0.13em] text-accent">Your activity</p>
               <h2 id="recent-requests-title" className="mt-1 text-lg font-bold text-navy">Recent requests</h2>
             </div>
-            <Link href="/tickets" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-accent hover:bg-blue-50">View all <ArrowRight className="h-4 w-4" /></Link>
+            <div className="flex items-center gap-2">
+              {ticketFilter !== "all" && <><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold capitalize text-blue-900">Filter: {ticketFilter.replaceAll("-", " ")}</span><button type="button" onClick={() => setTicketFilter("all")} className="min-h-9 rounded-lg px-2 text-sm font-semibold text-slate-700 underline">Clear filters</button></>}
+              <Link href="/tickets" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-accent hover:bg-blue-50">View all <ArrowRight className="h-4 w-4" /></Link>
+            </div>
           </div>
           {loadError ? (
             <p role="status" className="px-5 py-8 text-center text-sm text-slate-600">Request activity is unavailable until the dashboard can reconnect.</p>
@@ -250,6 +357,8 @@ export function EndUserDashboard({
                 );
               })}
             </ul>
+          ) : ticketFilter !== "all" ? (
+            <div className="px-5 py-10 text-center"><h3 className="font-bold text-navy">No requests match this filter</h3><button type="button" onClick={() => setTicketFilter("all")} className="mt-2 text-sm font-semibold text-accent underline">Clear filters</button></div>
           ) : (
             <div className="px-5 py-10 text-center">
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-accent"><TicketIcon className="h-5 w-5" /></span>
