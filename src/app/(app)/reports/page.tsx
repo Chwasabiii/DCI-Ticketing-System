@@ -71,7 +71,7 @@ export default async function ReportsPage({
         <label className="grid gap-1.5 text-xs font-semibold text-slate-600">Submitted through<input type="date" name="end" defaultValue={endValue} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal text-slate-800 focus-ring" /></label>
         <label className="grid gap-1.5 text-xs font-semibold text-slate-600">Status<select name="status" defaultValue={statusValue ?? "all"} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal text-slate-800 focus-ring"><option value="all">All statuses</option>{statuses.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label>
         <label className="grid gap-1.5 text-xs font-semibold text-slate-600">Service team<select name="team" defaultValue={serviceTeamId === undefined ? "all" : String(serviceTeamId)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal text-slate-800 focus-ring"><option value="all">All teams</option>{serviceTeams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>
-        <button className="focus-ring min-h-10 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:bg-blue-700" type="submit">Apply filters</button>
+        <button className="button-primary focus-ring min-h-10 rounded-xl px-4 text-sm font-semibold" type="submit">Apply filters</button>
         <Link href="/reports" className="focus-ring inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Clear</Link>
       </form>
 

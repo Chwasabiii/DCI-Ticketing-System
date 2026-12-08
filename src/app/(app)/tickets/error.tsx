@@ -20,7 +20,7 @@ export default function TicketsError({
       <button
         type="button"
         onClick={reset}
-        className="focus-ring mt-4 inline-flex min-h-9 items-center rounded-control bg-primary px-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-primary-hover"
+        className="button-primary focus-ring mt-4 inline-flex min-h-9 items-center rounded-control px-3 text-sm font-semibold transition-colors duration-150"
       >
         Try again
       </button>

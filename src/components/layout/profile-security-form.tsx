@@ -6,7 +6,7 @@ import { updateOwnDisplayName, updateOwnPassword } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 
-const inputClass = "min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50";
+const inputClass = "min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-theme-accent focus:ring-4 focus:ring-theme-accent disabled:bg-slate-50";
 
 export function ProfileSecurityForm({ fullName, nameChangeUsed }: { fullName: string; nameChangeUsed: boolean }) {
   const [nameMessage, setNameMessage] = useState<{ error?: string; success?: boolean } | null>(null);
@@ -33,12 +33,12 @@ export function ProfileSecurityForm({ fullName, nameChangeUsed }: { fullName: st
   return <section className="mt-9" aria-labelledby="account-security-heading">
     <div className="mb-4 flex items-end justify-between gap-4">
       <div><p className="text-xs font-bold uppercase tracking-[0.14em] text-accent">Your account</p><h2 id="account-security-heading" className="mt-1 text-xl font-bold tracking-tight text-navy">Profile &amp; security</h2><p className="mt-1 text-sm text-slate-500">Manage the name people see and keep your account secure.</p></div>
-      <span className="hidden h-11 w-11 place-items-center rounded-2xl bg-blue-50 text-accent sm:grid"><ShieldCheck className="h-5 w-5" /></span>
+      <span className="hidden h-11 w-11 place-items-center rounded-2xl bg-accent-soft text-accent sm:grid"><ShieldCheck className="h-5 w-5" /></span>
     </div>
     <div className="grid gap-4 lg:grid-cols-2">
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
-        <div className="flex items-start gap-3 border-b border-slate-100 bg-gradient-to-br from-blue-50/80 to-white p-5 sm:p-6">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-accent shadow-sm ring-1 ring-blue-100"><UserRound className="h-5 w-5" /></span>
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+        <div className="flex items-start gap-3 border-b border-slate-100 bg-gradient-to-br from-accent-soft/80 to-white p-5 sm:p-6">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-accent shadow-sm ring-1 ring-accent-soft"><UserRound className="h-5 w-5" /></span>
           <div className="min-w-0"><h3 className="font-bold text-navy">Display name</h3><p className="mt-1 text-sm leading-5 text-slate-600">Update how your name appears across tickets and updates.</p></div>
         </div>
         <div className="p-5 sm:p-6">
@@ -52,7 +52,7 @@ export function ProfileSecurityForm({ fullName, nameChangeUsed }: { fullName: st
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
         <div className="flex items-start gap-3 border-b border-slate-100 bg-gradient-to-br from-violet-50/80 to-white p-5 sm:p-6">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-violet-700 shadow-sm ring-1 ring-violet-100"><KeyRound className="h-5 w-5" /></span>
           <div className="min-w-0"><h3 className="font-bold text-navy">Change password</h3><p className="mt-1 text-sm leading-5 text-slate-600">Choose a new password for your account.</p></div>

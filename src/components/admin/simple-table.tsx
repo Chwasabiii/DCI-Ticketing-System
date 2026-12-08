@@ -37,7 +37,7 @@ export function SimpleTable({
     setPage(1);
   }
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
+    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
       <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div><h2 className="text-lg font-bold text-navy">{title}</h2><p className="mt-1 text-xs text-slate-500">{filteredRows.length ? `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, filteredRows.length)} of ${filteredRows.length}` : "0"} records</p></div>
         <label className="w-full sm:max-w-xs"><span className="sr-only">Search {title}</span><span className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder={`Search ${title.toLocaleLowerCase()}...`} className="min-h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm focus-ring" /></span></label>

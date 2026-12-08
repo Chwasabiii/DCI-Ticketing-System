@@ -8,12 +8,12 @@ import { PRIORITY_COLORS } from "@/lib/ticket-theme";
 
 const finalStatuses = ["resolved", "closed", "rejected"];
 const palette = {
-  blue: "#3978d4",
-  violet: "#8061d8",
-  red: "#dc5b60",
-  amber: "#dc9418",
-  green: "#159876",
-  slate: "#7a8ba2"
+  blue: "var(--color-dashboard-chart-blue)",
+  violet: "var(--color-dashboard-chart-violet)",
+  red: "var(--color-dashboard-chart-red)",
+  amber: "var(--color-dashboard-chart-amber)",
+  green: "var(--color-dashboard-chart-green)",
+  slate: "var(--color-dashboard-chart-slate)"
 };
 
 type RangeDays = 7 | 14 | 30;
@@ -42,9 +42,9 @@ function Card({
   className?: string;
 }) {
   return (
-    <section className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_2px_12px_rgba(20,40,75,0.035)] sm:p-6 ${className}`}>
+    <section className={`dashboard-card min-w-0 rounded-2xl p-5 sm:p-6 ${className}`}>
       <div className="mb-5">
-        <h3 className="text-sm font-semibold tracking-tight text-[#172b4d]">{title}</h3>
+        <h3 className="text-sm font-semibold tracking-tight text-navy">{title}</h3>
         <p className="mt-1 text-xs text-slate-500">{detail}</p>
       </div>
       {children}
@@ -85,10 +85,10 @@ function TrendChart({ days }: { days: TrendDay[] }) {
     <>
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <span className="inline-flex items-center gap-2 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-800">
-          <i className="h-2 w-2 rounded-full bg-[#3978d4]" />{incomingTotal} incoming
+          <i className="h-2 w-2 rounded-full bg-dashboard-chart-blue" />{incomingTotal} incoming
         </span>
         <span className="inline-flex items-center gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800">
-          <i className="h-2 w-2 rounded-full bg-[#159876]" />{resolvedTotal} resolved
+          <i className="h-2 w-2 rounded-full bg-dashboard-chart-green" />{resolvedTotal} resolved
         </span>
         <span className={`ml-auto text-xs font-medium ${incomingTotal > resolvedTotal ? "text-amber-700" : "text-emerald-700"}`}>
           {incomingTotal > resolvedTotal ? `${incomingTotal - resolvedTotal} more received than resolved` : "Resolution is keeping pace"}
@@ -105,8 +105,8 @@ function TrendChart({ days }: { days: TrendDay[] }) {
           const lineY = top + fraction * (bottom - top);
           const value = Math.round(max * (1 - fraction));
           return <g key={index}>
-            <line x1={left} x2={right} y1={lineY} y2={lineY} stroke="#e9eef5" strokeDasharray={index === 3 ? undefined : "3 5"} />
-            <text x="0" y={lineY + 4} fill="#8996a8" fontSize="10">{value}</text>
+            <line x1={left} x2={right} y1={lineY} y2={lineY} stroke="var(--color-dashboard-chart-grid)" strokeDasharray={index === 3 ? undefined : "3 5"} />
+            <text x="0" y={lineY + 4} fill="var(--color-dashboard-chart-label)" fontSize="10">{value}</text>
           </g>;
         })}
         <polygon points={`${x(0)},${bottom} ${points("incoming")} ${x(days.length - 1)},${bottom}`} fill="url(#incomingFill)" />
@@ -166,11 +166,11 @@ export function ProviderDashboardCharts({
   const awaitingUser = openTickets.filter(ticket => ticket.status === "waiting_for_info").length;
 
   const workload = [
-    { label: "Overdue", value: overdue, action: () => onView("overdue"), color: palette.red, tone: "border-rose-100 bg-rose-50/70", urgent: true },
-    { label: "Unassigned", value: unassigned, action: () => onView("unassigned"), color: palette.violet, tone: "border-violet-100 bg-violet-50/50", urgent: false },
-    { label: "Assigned to me", value: assignedToMe, action: () => onView("assigned"), color: palette.blue, tone: "border-blue-100 bg-blue-50/50", urgent: false },
-    { label: "Awaiting user", value: awaitingUser, action: () => onView("awaiting-user"), color: palette.amber, tone: "border-amber-100 bg-amber-50/60", urgent: false },
-    { label: "Resolved this week", value: resolvedThisWeek, action: () => onView("resolved-week"), color: palette.green, tone: "border-emerald-100 bg-emerald-50/60", urgent: false }
+    { label: "Overdue", value: overdue, action: () => onView("overdue"), urgent: true },
+    { label: "Unassigned", value: unassigned, action: () => onView("unassigned"), urgent: false },
+    { label: "Assigned to me", value: assignedToMe, action: () => onView("assigned"), urgent: false },
+    { label: "Awaiting user", value: awaitingUser, action: () => onView("awaiting-user"), urgent: false },
+    { label: "Resolved this week", value: resolvedThisWeek, action: () => onView("resolved-week"), urgent: false }
   ];
   const statuses = ["open", "under_review", "assigned", "in_progress", "waiting_for_info"].map(status => ({
     label: status.replaceAll("_", " "),
@@ -206,13 +206,13 @@ export function ProviderDashboardCharts({
     <div className="space-y-3" aria-label="Ticket analytics">
       <div className="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
-          <h2 className="text-sm font-semibold text-[#172b4d]">Ticket insights</h2>
+          <h2 className="text-sm font-semibold text-navy">Ticket insights</h2>
           <p className="mt-0.5 text-xs text-slate-500">A live view of {department.name} workload</p>
         </div>
         {activeFilters.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-[11px] font-medium text-slate-500">Queue filters</span>
-            {activeFilters.map(filter => <span key={filter} className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-800">{filter}</span>)}
+            {activeFilters.map(filter => <span key={filter} className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-800">{filter}</span>)}
             <button type="button" onClick={onReset} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 focus-ring">Reset</button>
           </div>
         )}
@@ -223,9 +223,9 @@ export function ProviderDashboardCharts({
           {tickets.length === 0 ? <p className="rounded-xl bg-slate-50 py-8 text-center text-sm text-slate-500">No tickets in this department yet.</p> : <>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {workload.map(item => (
-                <button key={item.label} type="button" onClick={item.action} title={`${item.value} matching tickets`} className={`rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-sm focus-ring ${item.tone} ${item.urgent ? "sm:col-span-1" : ""}`}>
-                  <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600"><i className="h-2 w-2 rounded-full" style={{ background: item.color }} />{item.label}</span>
-                  <span className={`mt-1 block text-2xl font-bold tabular-nums ${item.urgent && item.value > 0 ? "text-rose-700" : "text-[#172b4d]"}`}>{item.value}</span>
+                <button key={item.label} type="button" onClick={item.action} title={`${item.value} matching tickets`} className={`dashboard-card dashboard-card-interactive rounded-xl p-3 text-left focus-ring ${item.urgent ? "sm:col-span-1" : ""}`}>
+                  <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600"><i className="h-2 w-2 rounded-full bg-navy" />{item.label}</span>
+                  <span className={`mt-1 block text-2xl font-bold tabular-nums ${item.urgent && item.value > 0 ? "text-rose-700" : "text-navy"}`}>{item.value}</span>
                   <span className="mt-0.5 block text-[10px] text-slate-500">{tickets.length ? `${Math.round(item.value / tickets.length * 100)}% of tickets` : "0% of tickets"}</span>
                 </button>
               ))}
@@ -233,7 +233,7 @@ export function ProviderDashboardCharts({
             <div className="mt-4 border-t border-slate-100 pt-3">
               <div className="mb-2 flex items-center justify-between"><h4 className="text-[10px] font-semibold uppercase tracking-[.12em] text-slate-400">Open by status</h4><span className="text-[10px] text-slate-400">{totalOpen} total</span></div>
               <div className="flex flex-wrap gap-1.5">
-                {statuses.map(status => <button key={status.label} type="button" onClick={status.action} title={`${status.value} tickets`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-100 bg-white px-2.5 py-2 text-[11px] capitalize text-slate-600 transition hover:border-blue-200 hover:bg-blue-50/50 focus-ring"><span>{status.label}</span><b className="tabular-nums text-[#172b4d]">{status.value}</b></button>)}
+                {statuses.map(status => <button key={status.label} type="button" onClick={status.action} title={`${status.value} tickets`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] capitalize text-slate-600 transition hover:border-accent hover:bg-slate-50 focus-ring"><span>{status.label}</span><b className="tabular-nums text-navy">{status.value}</b></button>)}
               </div>
             </div>
           </>}
@@ -262,7 +262,7 @@ export function ProviderDashboardCharts({
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="mr-auto text-[11px] text-slate-500">{range}-day view</span>
             <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5" aria-label="Trend date range">
-              {([7, 14, 30] as const).map(value => <button key={value} type="button" aria-pressed={range === value} onClick={() => setRange(value)} className={`min-w-10 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${range === value ? "bg-[#172b4d] text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}>{value}d</button>)}
+              {([7, 14, 30] as const).map(value => <button key={value} type="button" aria-pressed={range === value} onClick={() => setRange(value)} className={`min-w-10 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${range === value ? "bg-navy text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}>{value}d</button>)}
             </div>
           </div>
           {days.some(day => day.incoming || day.resolved) ? <TrendChart days={days} /> : <p className="rounded-xl bg-slate-50 py-8 text-center text-sm text-slate-500">No ticket activity in this period.</p>}

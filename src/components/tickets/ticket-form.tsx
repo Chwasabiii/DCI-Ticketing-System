@@ -370,12 +370,7 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
   }, [router]);
 
   useEffect(() => {
-    if (titleText.trim().length < 8) {
-      setSimilarTickets([]);
-      setSimilarResolvedTickets([]);
-      setCheckingSimilar(false);
-      return;
-    }
+    if (titleText.trim().length < 8) return;
 
     const controller = new AbortController();
     const timeout = window.setTimeout(async () => {
@@ -416,10 +411,7 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
     };
   }, [titleText, descriptionText, serviceCategory, assetId, ccgRequestTypes, isCcg, teamSlug]);
 
-  useEffect(() => {
-    setAcknowledgedRepeatId(null);
-    setReopenSimilarId(null);
-  }, [titleText, serviceCategory, assetId, ccgRequestTypes, teamSlug]);
+  const canCheckSimilar = titleText.trim().length >= 8;
 
   async function reopenSimilarTicket(ticketId: string | number) {
     if (reopenSimilarReason.trim().length < 5 || reopenSimilarReason.trim().length > 1000) {
@@ -539,9 +531,9 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
   }
 
   return (
-    <form onSubmit={handleSubmit} className="grid min-w-0 gap-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_4px_18px_rgba(20,40,75,0.035)] sm:p-7">
+    <form onSubmit={handleSubmit} className="grid min-w-0 gap-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card sm:p-7">
       {!isCcg && <>
-        <label className="grid gap-2 text-sm font-semibold text-slate-700">Related asset (optional)<select name="asset_id" value={assetId} onChange={(event) => { const selectedAsset = assets.find((asset) => String(asset.id) === event.target.value); setAssetId(event.target.value); setLocationSnapshot(selectedAsset?.cubicle_or_location ?? ""); setAcknowledgedRepeatId(null); }} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal focus-ring"><option value="">No asset</option>{assets.filter((asset) => asset.status === "active").map((asset) => <option key={asset.id} value={asset.id}>{asset.property_number} · {[asset.brand, asset.model].filter(Boolean).join(" ") || asset.name}</option>)}</select></label>
+        <label className="grid gap-2 text-sm font-semibold text-slate-700">Related asset (optional)<select name="asset_id" value={assetId} onChange={(event) => { const selectedAsset = assets.find((asset) => String(asset.id) === event.target.value); setAssetId(event.target.value); setLocationSnapshot(selectedAsset?.cubicle_or_location ?? ""); setAcknowledgedRepeatId(null); setReopenSimilarId(null); }} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal focus-ring"><option value="">No asset</option>{assets.filter((asset) => asset.status === "active").map((asset) => <option key={asset.id} value={asset.id}>{asset.property_number} · {[asset.brand, asset.model].filter(Boolean).join(" ") || asset.name}</option>)}</select></label>
         <label className="grid gap-2 text-sm font-semibold text-slate-700">Cubicle or location (optional)<input name="location_snapshot" value={locationSnapshot} onChange={(event) => setLocationSnapshot(event.target.value)} maxLength={160} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal focus-ring" placeholder="e.g. Building A, cubicle 12" /><span className="text-xs font-normal text-slate-500">Prefilled from the selected asset; adjust it if the equipment is shared or in another area.</span></label>
       </>}
       <input type="hidden" name="service_team_slug" value={teamSlug} />
@@ -550,7 +542,7 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
       <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         <label className="grid min-w-0 gap-2">
           <span className="text-sm font-semibold text-slate-700">Ticket title <span className="text-urgent">*</span></span>
-          <input name="title" required maxLength={200} value={titleText} onChange={(event) => setTitleText(event.target.value)} className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus-ring" placeholder={isCcg ? "e.g. Unit rate for office renovation" : "e.g. Revised floor plans"} />
+          <input name="title" required maxLength={200} value={titleText} onChange={(event) => { const nextTitle = event.target.value; setTitleText(nextTitle); setAcknowledgedRepeatId(null); setReopenSimilarId(null); if (nextTitle.trim().length < 8) { setSimilarTickets([]); setSimilarResolvedTickets([]); setCheckingSimilar(false); } }} className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus-ring" placeholder={isCcg ? "e.g. Unit rate for office renovation" : "e.g. Revised floor plans"} />
         </label>
         {isCcg ? <>
           <input type="hidden" name="request_type" value="service_request" />
@@ -574,9 +566,10 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
                         : ccgRequestTypes.filter((type) => type !== value);
                       setCcgRequestTypes(next);
                       setAcknowledgedRepeatId(null);
+                      setReopenSimilarId(null);
                       setCcgRequestType(next[0] ?? "");
                     }}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-blue-700"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
                   />
                   {label}
                 </label>
@@ -591,7 +584,7 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
               <option value="true">Yes</option>
             </select>
           </label>
-          {ccgRequestTypes.includes("unit_rate") && <div className="grid min-w-0 gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-4 sm:col-span-2">
+          {ccgRequestTypes.includes("unit_rate") && <div className="grid min-w-0 gap-2 rounded-xl border border-accent-soft bg-accent-soft/60 p-4 sm:col-span-2">
             <input type="hidden" name="ccg_request_scope" value={ccgRequestScope} />
             <label className="flex cursor-pointer items-start gap-3">
               <input
@@ -625,7 +618,7 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
           <select
             name="service_category"
             value={serviceCategory}
-            onChange={(event) => { setServiceCategory(event.target.value as ServiceCategory); setAcknowledgedRepeatId(null); }}
+            onChange={(event) => { setServiceCategory(event.target.value as ServiceCategory); setAcknowledgedRepeatId(null); setReopenSimilarId(null); }}
             className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus-ring"
           >
             {serviceCategories.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
@@ -658,7 +651,7 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
             <option value="low">Low — can be scheduled</option>
           </select>
         </label>
-        <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900 md:col-span-2">
+        <p className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent md:col-span-2">
           Requested priority: <strong className="capitalize">{priority}</strong>, based on your reported impact and urgency.
         </p>
         {(impact === "high" || urgency === "high") && (
@@ -695,7 +688,7 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
           }
         />
       </label>
-      {(checkingSimilar || similarTickets.length > 0 || similarResolvedTickets.length > 0) && (
+      {canCheckSimilar && (checkingSimilar || similarTickets.length > 0 || similarResolvedTickets.length > 0) && (
         <section aria-live="polite" className="rounded-xl border border-amber-200 bg-amber-50 p-4">
           <h2 className="text-sm font-bold text-amber-950">
             {checkingSimilar ? "Checking for similar tickets…" : similarResolvedTickets.length ? "A similar issue was resolved before" : "Similar open tickets"}
@@ -708,7 +701,7 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
               {reopenSimilarId === String(ticket.id) ? <div className="mt-3 grid gap-2">
                 <label className="grid gap-1 text-sm font-medium text-slate-700">Why does this issue need attention again?<textarea value={reopenSimilarReason} onChange={(event) => setReopenSimilarReason(event.target.value)} maxLength={1000} rows={2} className="rounded-lg border border-slate-300 p-2 text-sm" />
                 </label>
-                <div className="flex flex-wrap gap-2"><button type="button" disabled={isSubmitting || reopenSimilarReason.trim().length < 5} onClick={() => void reopenSimilarTicket(ticket.id)} className="min-h-9 rounded-lg bg-accent px-3 text-xs font-bold text-white disabled:opacity-50">Reopen this ticket</button><button type="button" onClick={() => setReopenSimilarId(null)} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold">Cancel</button></div>
+                <div className="flex flex-wrap gap-2"><button type="button" disabled={isSubmitting || reopenSimilarReason.trim().length < 5} onClick={() => void reopenSimilarTicket(ticket.id)} className="button-primary min-h-9 rounded-lg px-3 text-xs font-bold disabled:opacity-50">Reopen this ticket</button><button type="button" onClick={() => setReopenSimilarId(null)} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold">Cancel</button></div>
               </div> : <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => { setReopenSimilarId(String(ticket.id)); setReopenSimilarReason(""); setAcknowledgedRepeatId(null); }} className="min-h-9 rounded-lg border border-amber-300 bg-white px-3 text-xs font-bold text-amber-950">Reopen that ticket</button>
                 <button type="button" onClick={() => { setAcknowledgedRepeatId(String(ticket.id)); setMessage(null); }} aria-pressed={acknowledgedRepeatId === String(ticket.id)} className={`min-h-9 rounded-lg px-3 text-xs font-bold ${acknowledgedRepeatId === String(ticket.id) ? "bg-emerald-700 text-white" : "border border-slate-300 bg-white text-slate-700"}`}>This is a new issue</button>
@@ -768,7 +761,7 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
           }}
           onDrop={handleDrop}
           className={`grid min-h-28 cursor-pointer place-items-center rounded-xl border border-dashed px-4 py-5 text-center transition-colors duration-100 motion-reduce:transition-none ${
-            isDragging ? "border-accent bg-blue-50" : "border-slate-300 bg-slate-50 hover:bg-blue-50"
+            isDragging ? "border-accent bg-accent-soft" : "border-slate-300 bg-slate-50 hover:bg-accent-soft"
           }`}
         >
           <span>
@@ -795,7 +788,7 @@ export function TicketForm({ teamSlug = "it-support", assets = [], initialAssetI
                       ? "bg-green-50 text-resolved"
                       : failed
                         ? "bg-red-50 text-urgent"
-                        : "bg-blue-50 text-slate-700"
+                        : "bg-accent-soft text-slate-700"
                   }`}
                 >
                   <span className="min-w-0 truncate">

@@ -63,7 +63,7 @@ export default async function AcceptInvitationPage({
             </p>
             <Link
               href="/logout"
-              className="focus-ring mt-6 inline-flex min-h-11 items-center rounded-xl bg-navy px-4 text-sm font-semibold text-white hover:bg-[#163b68]"
+              className="button-primary focus-ring mt-6 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold"
             >
               Sign out
             </Link>
@@ -79,7 +79,7 @@ export default async function AcceptInvitationPage({
             </p>
             <Link
               href="/logout"
-              className="focus-ring mt-6 inline-flex min-h-11 items-center rounded-xl bg-navy px-4 text-sm font-semibold text-white hover:bg-[#163b68]"
+              className="button-primary focus-ring mt-6 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold"
             >
               Sign out
             </Link>
@@ -102,7 +102,7 @@ export default async function AcceptInvitationPage({
             </p>
             <Link
               href="/login"
-              className="focus-ring mt-6 inline-flex min-h-11 items-center rounded-xl bg-navy px-4 text-sm font-semibold text-white hover:bg-[#163b68]"
+              className="button-primary focus-ring mt-6 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold"
             >
               Return to sign in
             </Link>
@@ -115,7 +115,7 @@ export default async function AcceptInvitationPage({
             </p>
             <Link
               href="/login"
-              className="focus-ring mt-6 inline-flex min-h-11 items-center rounded-xl bg-navy px-4 text-sm font-semibold text-white hover:bg-[#163b68]"
+              className="button-primary focus-ring mt-6 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold"
             >
               Return to sign in
             </Link>

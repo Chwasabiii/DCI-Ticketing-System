@@ -49,13 +49,13 @@ export function FaqList({ entries }: { entries: FaqEntry[] }) {
           )}
         </div>
       ) : (
-        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
+        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
           {filteredEntries.map((entry) => (
             <details key={entry.id} className="group p-5 sm:p-6">
               <summary className="cursor-pointer list-none text-base font-semibold text-navy marker:hidden focus-ring">
                 <span className="flex items-center justify-between gap-4">
                   {entry.question}
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-50 text-lg font-normal text-accent transition-transform group-open:rotate-45" aria-hidden="true">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-lg font-normal text-accent transition-transform group-open:rotate-45" aria-hidden="true">
                     +
                   </span>
                 </span>

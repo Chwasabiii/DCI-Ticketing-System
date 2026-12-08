@@ -70,7 +70,7 @@ export function RelatedTickets({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_30px_rgba(20,40,75,0.06)] sm:p-6">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card-raised sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-600"><Link2 aria-hidden="true" className="h-5 w-5" /></span>
@@ -82,7 +82,7 @@ export function RelatedTickets({
       {tickets.length > 0 ? (
         <ul className="mt-4 grid gap-2 sm:grid-cols-2">
           {tickets.map((ticket) => (
-            <li key={ticket.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-3.5 transition-colors hover:border-blue-100 hover:bg-blue-50/40">
+            <li key={ticket.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-3.5 transition-colors hover:border-accent-soft hover:bg-accent-soft/40">
               <Link href={`/tickets/${ticket.id}`} className="min-w-0 rounded focus-ring">
                 <span className="block text-xs font-bold text-accent">{ticket.ticket_no ?? `Ticket #${ticket.id}`}</span>
                 <span className="mt-0.5 block break-words text-sm font-semibold text-slate-800">{ticket.title}</span>

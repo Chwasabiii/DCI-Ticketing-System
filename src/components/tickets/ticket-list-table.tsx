@@ -156,7 +156,7 @@ export function TicketListTable({ tickets, createTicketHref }: { tickets: Ticket
       {tickets.length === 0 ? (
         <div className="flex flex-col items-start gap-3 px-4 py-8">
           <p className="text-sm text-ink">No tickets yet. Create a ticket to get help.</p>
-          {createTicketHref && <Link href={createTicketHref} className="focus-ring inline-flex min-h-9 items-center rounded-control bg-primary px-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-primary-hover">Create ticket</Link>}
+          {createTicketHref && <Link href={createTicketHref} className="button-primary focus-ring inline-flex min-h-9 items-center rounded-control px-3 text-sm font-semibold transition-colors duration-150">Create ticket</Link>}
         </div>
       ) : visibleTickets.length === 0 ? (
         <div className="flex flex-wrap items-center gap-2 px-4 py-8 text-sm text-muted">

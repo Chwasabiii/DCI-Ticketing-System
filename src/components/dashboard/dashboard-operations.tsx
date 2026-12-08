@@ -15,11 +15,11 @@ type QueueFilter = { view?: string; category?: string; asset?: string; status?: 
 
 const activeStatuses = new Set(["open", "under_review", "assigned", "in_progress", "waiting_for_info"]);
 const statusSegments = [
-  { status: "open", label: "Open", color: "#3978d4" },
-  { status: "under_review", label: "Under review", color: "#8061d8" },
-  { status: "assigned", label: "Assigned", color: "#159876" },
-  { status: "in_progress", label: "In progress", color: "#0ea5e9" },
-  { status: "waiting_for_info", label: "Waiting for requester", color: "#dc9418" }
+  { status: "open", label: "Open", color: "var(--color-dashboard-chart-blue)" },
+  { status: "under_review", label: "Under review", color: "var(--color-dashboard-chart-violet)" },
+  { status: "assigned", label: "Assigned", color: "var(--color-dashboard-chart-green)" },
+  { status: "in_progress", label: "In progress", color: "var(--color-dashboard-chart-sky)" },
+  { status: "waiting_for_info", label: "Waiting for requester", color: "var(--color-dashboard-chart-amber)" }
 ];
 
 function deadlineFor(ticket: Ticket, policies: TicketSlaPolicy[]) {
@@ -67,12 +67,12 @@ function TicketStatusDonut({
     return { ...segment, count, length, start };
   });
 
-  return <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Open tickets by status">
+  return <section className="dashboard-card rounded-xl p-4" aria-label="Open tickets by status">
     <h2 className="text-sm font-bold text-navy">Open tickets by status</h2>
     <p className="mt-1 text-xs text-slate-600">Select a status to filter the queue.</p>
     <div className="mt-3 flex flex-wrap items-center justify-center gap-5 sm:justify-start">
       <svg viewBox="0 0 120 120" role="group" aria-label={`Donut chart showing ${total} open tickets by status`} className="h-32 w-32 shrink-0">
-        <circle cx="60" cy="60" r="46" fill="none" stroke="#edf2f7" strokeWidth="15" />
+        <circle cx="60" cy="60" r="46" fill="none" stroke="var(--color-dashboard-chart-empty)" strokeWidth="15" />
         {segments.map((segment) => segment.count > 0 && <circle
           key={segment.status}
           cx="60"
@@ -96,7 +96,7 @@ function TicketStatusDonut({
             }
           }}
         />)}
-        <text x="60" y="58" textAnchor="middle" className="fill-[#172b4d] text-xl font-bold">{total}</text>
+        <text x="60" y="58" textAnchor="middle" className="fill-navy text-xl font-bold">{total}</text>
         <text x="60" y="73" textAnchor="middle" className="fill-slate-500 text-[8px]">open tickets</text>
       </svg>
       <ul className="grid min-w-44 flex-1 gap-1.5">
@@ -251,17 +251,17 @@ export function DashboardOperations({
     {displayedAlert && <button type="button" onClick={() => {
       onQueueFilter({ view: displayedAlert.view });
       document.getElementById("ticket-queue-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }} className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition hover:shadow-sm focus-ring ${displayedAlert.kind === "overdue" ? "border-rose-200 bg-rose-50 text-rose-900" : displayedAlert.kind === "no-agents" ? "border-amber-200 bg-amber-50 text-amber-950" : "border-blue-200 bg-blue-50 text-blue-950"}`}>
-      <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" /><span>{displayedAlert.message}</span><span className="ml-auto whitespace-nowrap text-xs underline">View queue</span>
+    }} className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition hover:shadow-sm focus-ring ${displayedAlert.kind === "overdue" ? "border-rose-200 bg-rose-50 text-rose-900" : displayedAlert.kind === "no-agents" ? "border-amber-200 bg-amber-50 text-amber-950" : "border-slate-200 bg-white text-navy"}`}>
+      <span className="dashboard-card-icon h-9 w-9 shrink-0"><AlertTriangle aria-hidden="true" className="h-4 w-4" /></span><span>{displayedAlert.message}</span><span className="ml-auto whitespace-nowrap text-xs underline">View queue</span>
     </button>}
 
     <section aria-label="Ticket summary" className="grid gap-3 lg:grid-cols-5">
       <div className="lg:col-span-2"><TicketStatusDonut tickets={openTickets} onSelect={(status) => onQueueFilter({ status })} /></div>
       <div className="grid gap-3 sm:grid-cols-2 lg:col-span-3">
-        <button type="button" onClick={() => onQueueFilter({ view: "unassigned" })} className="rounded-xl border border-violet-100 bg-white p-4 text-left shadow-sm transition hover:border-violet-300 focus-ring"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Unassigned</span><span className="mt-1 block text-2xl font-bold tabular-nums text-navy">{displayedUnassignedCount}</span><span className="mt-1 block text-xs text-slate-600">Waiting for an owner</span></button>
-        <button type="button" onClick={() => onQueueFilter({ view: "overdue" })} className="rounded-xl border border-rose-100 bg-white p-4 text-left shadow-sm transition hover:border-rose-300 focus-ring"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Overdue</span><span className="mt-1 block text-2xl font-bold tabular-nums text-rose-700">{displayedOverdueCount}</span><span className="mt-1 block text-xs text-slate-600">Past the response or stage deadline</span></button>
-        <button type="button" onClick={() => onQueueFilter({ view: "awaiting-user" })} className="rounded-xl border border-amber-100 bg-white p-4 text-left shadow-sm transition hover:border-amber-300 focus-ring"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Waiting for requester</span><span className="mt-1 block text-2xl font-bold tabular-nums text-navy">{waitingOnRequesterCount}</span><span className="mt-1 block text-xs text-slate-600">Need information to proceed</span></button>
-        <button type="button" onClick={() => onQueueFilter({ view: "resolved-week" })} className="rounded-xl border border-emerald-100 bg-white p-4 text-left shadow-sm transition hover:border-emerald-300 focus-ring"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Resolved this week</span><span className="mt-1 block text-2xl font-bold tabular-nums text-navy">{resolvedThisWeekCount}</span><span className="mt-1 block text-xs text-slate-600">Recently completed work</span></button>
+        <button type="button" onClick={() => onQueueFilter({ view: "unassigned" })} className="dashboard-card dashboard-card-interactive rounded-xl p-4 text-left focus-ring"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Unassigned</span><span className="mt-1 block text-2xl font-bold tabular-nums text-navy">{displayedUnassignedCount}</span><span className="mt-1 block text-xs text-slate-600">Waiting for an owner</span></button>
+        <button type="button" onClick={() => onQueueFilter({ view: "overdue" })} className="dashboard-card dashboard-card-interactive rounded-xl p-4 text-left focus-ring"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Overdue</span><span className="mt-1 block text-2xl font-bold tabular-nums text-rose-700">{displayedOverdueCount}</span><span className="mt-1 block text-xs text-slate-600">Past the response or stage deadline</span></button>
+        <button type="button" onClick={() => onQueueFilter({ view: "awaiting-user" })} className="dashboard-card dashboard-card-interactive rounded-xl p-4 text-left focus-ring"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Waiting for requester</span><span className="mt-1 block text-2xl font-bold tabular-nums text-navy">{waitingOnRequesterCount}</span><span className="mt-1 block text-xs text-slate-600">Need information to proceed</span></button>
+        <button type="button" onClick={() => onQueueFilter({ view: "resolved-week" })} className="dashboard-card dashboard-card-interactive rounded-xl p-4 text-left focus-ring"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Resolved this week</span><span className="mt-1 block text-2xl font-bold tabular-nums text-navy">{resolvedThisWeekCount}</span><span className="mt-1 block text-xs text-slate-600">Recently completed work</span></button>
       </div>
     </section>
 
@@ -274,7 +274,7 @@ export function DashboardOperations({
         const presence = isOnline ? "online" : "offline";
         const dot = isOnline ? "bg-emerald-500" : "bg-slate-400";
         const workloadSlice = workloadPieSlice(agent.openTickets, maxOpenTickets);
-        return <article key={agent.id} className={`rounded-xl border bg-white p-4 ${atLimit ? "border-amber-300 ring-1 ring-amber-100" : "border-slate-200"}`}>
+        return <article key={agent.id} className="dashboard-card rounded-xl p-4">
           <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-sm font-semibold text-navy">{agent.name}</h3><p className="mt-1 inline-flex items-center gap-1.5 text-xs text-slate-700"><span className={`h-2 w-2 rounded-full ${dot}`} />{isOnline ? "Online" : "Offline"}</p></div>
             {canChange && <select aria-label={`Set ${agent.name} online status`} disabled={pending} value={presence} onChange={(event) => updateStatus(agent, event.target.value as "online" | "offline")} className="min-h-8 max-w-32 rounded-lg border border-slate-300 bg-white px-2 text-xs"><option value="online">Online</option><option value="offline">Offline</option></select>}
           </div>
@@ -282,10 +282,10 @@ export function DashboardOperations({
             <div className="text-xs"><p className="font-medium text-slate-700">{agent.openTickets} / {maxOpenTickets} open tickets</p><p className={`mt-1 ${atLimit ? "font-semibold text-amber-800" : "text-slate-600"}`}>{agent.oldestOpenAgeMs === null ? "No open tickets" : `Oldest ${formatAge(agent.oldestOpenAgeMs)}`}</p><p className="mt-1 text-[11px] text-slate-500">Filled vs. available capacity</p></div>
             <svg viewBox="0 0 56 56" role="img" aria-label={`${agent.name} has ${agent.openTickets} of ${maxOpenTickets} ticket slots in use`} className="h-12 w-12 shrink-0">
               <title>{`${agent.openTickets} open of ${maxOpenTickets} ticket slots`}</title>
-              <circle cx="28" cy="28" r="27" fill="#e2e8f0" />
+              <circle cx="28" cy="28" r="27" fill="var(--color-dashboard-chart-workload)" />
               {agent.openTickets >= maxOpenTickets
-                ? <circle cx="28" cy="28" r="27" fill="#f59e0b" />
-                : workloadSlice && <path d={workloadSlice} fill="#3b82f6" />}
+                ? <circle cx="28" cy="28" r="27" fill="var(--color-dashboard-chart-capacity)" />
+                : workloadSlice && <path d={workloadSlice} fill="var(--color-dashboard-chart-blue)" />}
             </svg>
           </div>
         </article>;

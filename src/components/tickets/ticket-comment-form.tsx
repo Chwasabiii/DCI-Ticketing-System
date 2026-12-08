@@ -109,7 +109,7 @@ export function TicketCommentForm({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => setReply(item.text)}
-                className="min-h-9 rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-800 transition-colors hover:border-blue-300 hover:bg-blue-50 disabled:opacity-60"
+                className="min-h-9 rounded-lg border border-accent-soft bg-white px-3 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent-soft disabled:opacity-60"
               >
                 {item.label}
               </button>

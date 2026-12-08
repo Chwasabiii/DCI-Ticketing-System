@@ -74,7 +74,7 @@ function MetricCard({ label, value, detail, icon: Icon }: { label: string; value
           <p className="text-sm font-semibold text-slate-500">{label}</p>
           <p className={`mt-3 text-3xl font-bold tracking-tight ${scoreTone(value)}`}>{formatScore(value)}</p>
         </div>
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-accent"><Icon className="h-5 w-5" /></span>
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent-soft text-accent"><Icon className="h-5 w-5" /></span>
       </div>
       <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">{detail}</p>
     </div>
@@ -85,6 +85,10 @@ function providerLabel(provider: Profile) {
   return provider.full_name ?? provider.email ?? "Unnamed provider";
 }
 
+function getCurrentTimestamp() {
+  return Date.now();
+}
+
 export default async function PerformancePage() {
   const [{ profile }, policies] = await Promise.all([
     getCurrentContext(),
@@ -93,7 +97,7 @@ export default async function PerformancePage() {
   if (!profile) redirect("/login");
   if (profile.user_side !== "employee" || !profile.service_team_id) redirect("/dashboard");
 
-  const now = Date.now();
+  const now = getCurrentTimestamp();
   const periodStart = now - 90 * 24 * 60 * 60 * 1000;
   const [allTickets, providers, feedbackSummary] = await Promise.all([
     getPerformanceTickets(profile.service_team_id, new Date(periodStart).toISOString()),
@@ -122,13 +126,13 @@ export default async function PerformancePage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
-      <header className="flex flex-col justify-between gap-5 rounded-3xl bg-[#172b4d] px-6 py-7 text-white shadow-[0_18px_48px_rgba(18,33,58,0.14)] sm:flex-row sm:items-end sm:px-8">
+      <header className="brand-page-hero flex flex-col justify-between gap-5 rounded-3xl px-6 py-7 shadow-brand-hero sm:flex-row sm:items-end sm:px-8">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-blue-100"><Activity className="h-3.5 w-3.5" /> Service provider performance</div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-dci-gold-soft"><Activity className="h-3.5 w-3.5" /> Service provider performance</div>
           <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">KPI score</h1>
-          <p className="mt-2 text-sm leading-6 text-blue-100/85 sm:text-base">Individual and team SLA performance for {profile.service_team?.name ?? "your service team"}.</p>
+          <p className="mt-2 text-sm leading-6 text-neutral-100 sm:text-base">Individual and team SLA performance for {profile.service_team?.name ?? "your service team"}.</p>
         </div>
-        <span className="inline-flex items-center gap-2 self-start rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-medium text-blue-100 sm:self-auto"><CalendarDays className="h-4 w-4" />Rolling 90 days</span>
+        <span className="inline-flex items-center gap-2 self-start rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-medium text-dci-gold-soft sm:self-auto"><CalendarDays className="h-4 w-4" />Rolling 90 days</span>
       </header>
 
       <KpiDashboard
@@ -170,8 +174,8 @@ export default async function PerformancePage() {
             <thead><tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500"><th scope="col" className="px-5 py-3 sm:px-6">Service provider</th><th scope="col" className="px-4 py-3 text-center">Assigned</th><th scope="col" className="px-4 py-3 text-center">Response SLA</th><th scope="col" className="px-4 py-3 text-center">Resolution SLA</th><th scope="col" className="px-5 py-3 text-right sm:px-6">KPI score</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map(({ provider, metrics }) => (
-                <tr key={provider.id} className="hover:bg-blue-50/30">
-                  <th scope="row" className="px-5 py-4 text-sm font-semibold text-navy sm:px-6">{providerLabel(provider)}{provider.id === profile.id && <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent">You</span>}</th>
+                <tr key={provider.id} className="hover:bg-accent-soft/30">
+                  <th scope="row" className="px-5 py-4 text-sm font-semibold text-navy sm:px-6">{providerLabel(provider)}{provider.id === profile.id && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent">You</span>}</th>
                   <td className="px-4 py-4 text-center text-sm text-slate-600">{metrics.assignedCount}</td>
                   <td className="px-4 py-4 text-center text-sm font-semibold text-slate-700">{formatScore(metrics.responseRate)}<span className="mt-1 block text-[10px] font-normal text-slate-400">{metrics.responseCount} measured</span></td>
                   <td className="px-4 py-4 text-center text-sm font-semibold text-slate-700">{formatScore(metrics.resolutionRate)}<span className="mt-1 block text-[10px] font-normal text-slate-400">{metrics.resolutionCount} measured</span></td>
@@ -184,7 +188,7 @@ export default async function PerformancePage() {
         </div>
       </section>
 
-      <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm leading-5 text-blue-950">
+      <div className="flex items-start gap-3 rounded-xl border border-accent-soft bg-accent-soft/70 px-4 py-3 text-sm leading-5 text-accent">
         <CircleHelp className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
         <p>Score = the average of response SLA compliance and resolution SLA compliance. Each counts only when its outcome can be measured; open tickets with time remaining are excluded. Rejected tickets are excluded. Team score uses all assigned team tickets, while individual scores use tickets assigned to that provider. This is an operational indicator, not a complete quality or productivity rating.</p>
       </div>

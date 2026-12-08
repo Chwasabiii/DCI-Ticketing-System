@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogOut, Settings, UserRound } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LogoutConfirmationDialog } from "@/components/layout/logout-confirmation-dialog";
 import type { EmployeeRole, Profile } from "@/lib/types";
@@ -60,16 +60,16 @@ export function ProfileMenu({
         aria-expanded={menuOpen}
         aria-controls="profile-menu"
         onClick={() => setMenuOpen((open) => !open)}
-        className="focus-ring flex min-h-10 max-w-52 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-left transition-colors hover:border-blue-200 hover:bg-blue-50/50 sm:gap-3 sm:px-3"
+        className="role-topbar-control focus-ring flex min-h-10 max-w-52 items-center gap-2 rounded-xl px-2 py-1.5 text-left transition-colors sm:gap-3 sm:px-3"
       >
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-100 text-xs font-bold text-accent">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-blue-soft text-xs font-bold text-brand-blue-strong">
           {displayName.slice(0, 2).toUpperCase()}
         </span>
         <span className="hidden min-w-0 sm:block">
-          <span className="block truncate text-sm font-semibold text-slate-900">
+          <span className="role-topbar-profile-name block truncate text-sm font-semibold">
             {displayName}
           </span>
-          <span className="block truncate text-xs capitalize text-slate-500">
+          <span className="role-topbar-profile-role block truncate text-xs capitalize">
             {displayRole}
           </span>
         </span>

@@ -73,20 +73,13 @@ function Sparkline({ values, negative }: { values: Array<number | null>; negativ
   const max = Math.max(1, ...finite);
   const points = values.map((value, index) => `${values.length < 2 ? 0 : (index / (values.length - 1)) * 100},${value === null ? 32 : 30 - (Math.max(0, value) / max) * 26}`).join(" ");
   return <svg aria-hidden="true" viewBox="0 0 100 34" preserveAspectRatio="none" className="h-8 w-20 shrink-0">
-    <polyline fill="none" stroke={negative ? "#d97706" : "#64748b"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" points={points} />
+    <polyline fill="none" stroke={negative ? "var(--color-dashboard-kpi-warning)" : "var(--color-dashboard-kpi-neutral)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" points={points} />
   </svg>;
 }
 
 function targetMiss(value: number | null, target: number, lowerIsBetter: boolean) {
   if (value === null) return false;
   return lowerIsBetter ? value > target : value < target;
-}
-
-function missIsSevere(value: number | null, target: number, lowerIsBetter: boolean) {
-  if (value === null) return false;
-  if (target === 0) return lowerIsBetter && value >= 3;
-  const ratio = value / target;
-  return lowerIsBetter ? ratio >= 1.5 : ratio <= 0.8;
 }
 
 export function KpiDashboard({
@@ -140,7 +133,7 @@ export function KpiDashboard({
     return count ? Object.values(kpis.handledPerAgent ?? {}).reduce((sum, value) => sum + value, 0) / count : 0;
   };
 
-  return <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+  return <section className="dashboard-card space-y-3 rounded-2xl p-4 sm:p-5">
     <div className="flex flex-wrap items-end gap-2"><h2 className="mr-auto text-lg font-bold text-navy">Service KPIs</h2>
       <label className="grid gap-1 text-xs font-medium text-slate-700">From<input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} className="min-h-9 rounded-lg border border-slate-300 px-2" /></label>
       <label className="grid gap-1 text-xs font-medium text-slate-700">To<input type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} className="min-h-9 rounded-lg border border-slate-300 px-2" /></label>
@@ -153,13 +146,12 @@ export function KpiDashboard({
       const previous = definition.key === "ticketsPerAgent" ? agentAverage(payload?.previousKpis) : payload?.previousKpis[definition.key] ?? null;
       const target = payload?.targets[definition.target];
       const missed = target !== undefined && targetMiss(current, target, definition.lowerIsBetter);
-      const severe = target !== undefined && missIsSevere(current, target, definition.lowerIsBetter);
       const change = percentChange(current, previous);
       const improved = change !== null && (definition.lowerIsBetter ? change < 0 : change > 0);
       const sparkValues = definition.key === "ticketsPerAgent"
         ? (payload?.series.ticketsPerAgent ?? [])
         : (payload?.series[definition.key] ?? []);
-      return <article key={definition.key} className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border p-3 ${missed ? severe ? "border-rose-200 bg-rose-50" : "border-amber-200 bg-amber-50" : "border-transparent bg-slate-50"}`}>
+      return <article key={definition.key} className="dashboard-card flex min-w-0 items-center justify-between gap-2 rounded-xl p-3">
         <div className="min-w-0"><p className="truncate text-xs font-medium text-slate-700">{definition.label}</p><p className="mt-1 text-xl font-bold tabular-nums text-navy">{definition.format(current)}</p>
           {target !== undefined && <p className="mt-0.5 text-[11px] text-slate-600">Target {definition.lowerIsBetter ? "≤" : "≥"} {targetLabel(definition.key, target)}</p>}
           <p className={`mt-0.5 text-[11px] font-semibold ${change === null ? "text-slate-600" : improved ? "text-emerald-700" : change === 0 ? "text-slate-600" : "text-rose-700"}`}>
@@ -170,7 +162,7 @@ export function KpiDashboard({
       </article>;
     })}</div>
     <p className="text-xs leading-5 text-slate-600">First response and resolution are elapsed calendar hours. SLA compliance uses configured business-day deadlines. Trends compare the selected date range with the immediately preceding range of equal length.</p>
-    <section aria-labelledby="department-kpi-title" className="overflow-hidden rounded-xl border border-slate-200">
+    <section aria-labelledby="department-kpi-title" className="dashboard-card overflow-hidden rounded-xl">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
         <div><h3 id="department-kpi-title" className="font-bold text-navy">Tickets by requester department</h3><p className="mt-0.5 text-xs text-slate-500">Counts, resolution time, and SLA compliance use the current filters above.</p></div>
         <button type="button" disabled={!payload?.departmentBreakdown.length} onClick={() => payload && downloadDepartmentKpis(payload.departmentBreakdown)} className="focus-ring inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"><Download className="h-3.5 w-3.5" />Export CSV</button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Check, CircleCheck, LoaderCircle, Send, UserPlus } from "lucide-react";
 import { claimTeamTicket, updateTicketStatus } from "@/lib/actions";
 import { useConfirmDialog } from "@/components/ui/use-confirm-dialog";
@@ -17,16 +17,7 @@ const quickStatuses = [
   ["resolved", "Resolved"]
 ] as const;
 
-export function TicketQueueActions({
-  ticket,
-  canAssign,
-  canChangeStatus,
-  canClaim,
-  currentUserId,
-  slaPolicies,
-  variant = "row",
-  claimOnly = false
-}: {
+type QueueActionProps = {
   ticket: Ticket;
   employees: Profile[];
   canAssign: boolean;
@@ -36,9 +27,31 @@ export function TicketQueueActions({
   slaPolicies: TicketSlaPolicy[];
   variant?: "row" | "panel";
   claimOnly?: boolean;
-}) {
-  const router = useRouter();
+};
+
+export function TicketQueueActions(props: QueueActionProps) {
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
+  const syncKey = `${props.ticket.id}-${props.ticket.status}-${props.ticket.resolution_notes ?? ""}`;
+  return (
+    <>
+      {confirmDialog}
+      <TicketQueueActionsInner key={syncKey} {...props} confirm={confirm} />
+    </>
+  );
+}
+
+function TicketQueueActionsInner({
+  ticket,
+  canAssign,
+  canChangeStatus,
+  canClaim,
+  currentUserId,
+  slaPolicies,
+  variant = "row",
+  claimOnly = false,
+  confirm
+}: QueueActionProps & { confirm: ReturnType<typeof useConfirmDialog>["confirm"] }) {
+  const router = useRouter();
   const [status, setStatus] = useState<TicketStatus>(ticket.status as TicketStatus);
   const [resolutionNotes, setResolutionNotes] = useState(ticket.resolution_notes ?? "");
   const [message, setMessage] = useState("");
@@ -48,12 +61,6 @@ export function TicketQueueActions({
     .some((indicator) => indicator.state === "warning" || indicator.state === "breached");
   const canClaimTicket = canClaim && activeTicket && ticket.assigned_to !== currentUserId
     && (!ticket.assigned_to || slaAtRisk);
-
-  useEffect(() => {
-    setStatus(ticket.status as TicketStatus);
-    setResolutionNotes(ticket.resolution_notes ?? "");
-    setMessage("");
-  }, [ticket.status, ticket.resolution_notes]);
 
   async function submitClaim() {
     const isTakeover = Boolean(ticket.assigned_to);
@@ -99,8 +106,7 @@ export function TicketQueueActions({
   if (variant === "panel" && claimOnly) {
     return (
       <div className="p-4 sm:p-5">
-        {confirmDialog}
-        {canClaimTicket && <button type="button" onClick={() => void submitClaim()} disabled={pending} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-800 transition hover:bg-blue-100 disabled:opacity-60">{pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{ticket.assigned_to ? "Take over ticket" : "Claim this ticket"}</button>}
+        {canClaimTicket && <button type="button" onClick={() => void submitClaim()} disabled={pending} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-accent-soft bg-accent-soft px-4 text-sm font-semibold text-accent transition hover:border-accent disabled:opacity-60">{pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{ticket.assigned_to ? "Take over ticket" : "Claim this ticket"}</button>}
         {message && <p role="status" className={`mt-3 rounded-lg px-3 py-2 text-xs leading-5 ${message.toLowerCase().includes("could not") ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-600"}`}>{message}</p>}
       </div>
     );
@@ -136,7 +142,7 @@ export function TicketQueueActions({
         required={ticket.request_type === "incident_report"}
         placeholder={ticket.request_type === "incident_report" ? "Document the investigation and corrective action." : "Summarize the fix and any useful next steps…"}
         disabled={pending}
-        className={`w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal leading-6 placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-100 focus:outline-none disabled:bg-slate-50 ${variant === "panel" ? "min-h-32" : "min-h-20"}`}
+        className={`w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal leading-6 placeholder:text-slate-400 focus:border-theme-accent focus:ring-4 focus:ring-theme-accent focus:outline-none disabled:bg-slate-50 ${variant === "panel" ? "min-h-32" : "min-h-20"}`}
       />
       {variant === "panel" && <span className="font-normal leading-5 text-slate-500">This summary will be shared with the requester when you submit the resolution.</span>}
     </label>
@@ -145,10 +151,9 @@ export function TicketQueueActions({
   if (variant === "panel") {
     return (
       <div className="p-4 sm:p-5">
-        {confirmDialog}
-        {canClaimTicket && <button type="button" onClick={() => void submitClaim()} disabled={pending} className="mb-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-800 transition hover:bg-blue-100 disabled:opacity-60">{pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{ticket.assigned_to ? "Take over ticket" : "Claim this ticket"}</button>}
+        {canClaimTicket && <button type="button" onClick={() => void submitClaim()} disabled={pending} className="mb-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-accent-soft bg-accent-soft px-4 text-sm font-semibold text-accent transition hover:border-accent disabled:opacity-60">{pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{ticket.assigned_to ? "Take over ticket" : "Claim this ticket"}</button>}
         <div className="mb-5 flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-blue-600 shadow-sm ring-1 ring-slate-200"><CircleCheck className="h-4 w-4" /></span>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-accent shadow-sm ring-1 ring-slate-200"><CircleCheck className="h-4 w-4" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Current stage</p>
             <p className="mt-0.5 truncate text-sm font-semibold text-slate-800">{statusLabel}</p>
@@ -161,7 +166,7 @@ export function TicketQueueActions({
         </div>
         {canChangeStatusActive && <div className="mt-5 space-y-2.5 border-t border-slate-100 pt-4">
           <button type="button" onClick={() => void submitStatus()} disabled={pending} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60">{pending && <LoaderCircle className="h-4 w-4 animate-spin" />}Save status update</button>
-          {activeTicket && <button type="button" onClick={() => void submitStatus("resolved")} disabled={pending} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-[0_5px_14px_rgba(37,99,235,0.22)] transition hover:bg-blue-700 disabled:opacity-60">{pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Submit resolution</button>}
+          {activeTicket && <button type="button" onClick={() => void submitStatus("resolved")} disabled={pending} className="button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold shadow-sm transition disabled:opacity-60">{pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Submit resolution</button>}
         </div>}
         {message && <p role="status" className={`mt-3 rounded-lg px-3 py-2 text-xs leading-5 ${message.toLowerCase().includes("could not") || message.toLowerCase().includes("add the") ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-600"}`}>{message}</p>}
       </div>
@@ -170,8 +175,7 @@ export function TicketQueueActions({
 
   return (
     <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-3 sm:pl-[4.75rem]">
-      {confirmDialog}
-      {canClaimTicket && <button type="button" onClick={() => void submitClaim()} disabled={pending} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60">{pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{ticket.assigned_to ? "Take over ticket" : "Claim ticket"}</button>}
+      {canClaimTicket && <button type="button" onClick={() => void submitClaim()} disabled={pending} className="button-primary inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold shadow-sm transition disabled:opacity-60">{pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{ticket.assigned_to ? "Take over ticket" : "Claim ticket"}</button>}
       {message && <span role="status" className="w-full text-xs text-slate-600">{message}</span>}
     </div>
   );

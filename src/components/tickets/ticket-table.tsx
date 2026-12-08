@@ -83,7 +83,7 @@ export function TicketTable({
   if (tickets.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-accent">
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-accent-soft text-accent">
           <TicketIcon className="h-5 w-5" />
         </span>
         <h3 className="mt-4 font-bold text-navy">No tickets to show</h3>
@@ -96,7 +96,7 @@ export function TicketTable({
 
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
+    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
       <div className="flex flex-col gap-2 border-b border-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <p className="text-xs text-slate-500">Showing {filteredTickets.length ? (currentPage - 1) * pageSize + 1 : 0}–{Math.min(currentPage * pageSize, filteredTickets.length)} of {filteredTickets.length} tickets</p>
         <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-[minmax(13rem,1fr)_auto]">
@@ -121,14 +121,14 @@ export function TicketTable({
         {visibleTickets.map((ticket) => (
           <li key={ticket.id}>
             <div className="flex items-start gap-3">
-            {selectedIds && onToggleSelection && (!selectableIds || selectableIds.includes(String(ticket.id))) && <label className="flex min-h-14 shrink-0 items-center pl-4 sm:pl-5"><input type="checkbox" checked={selectedIds.includes(String(ticket.id))} onChange={() => onToggleSelection(String(ticket.id))} aria-label={`Select ${ticket.ticket_no ?? `ticket ${ticket.id}`}`} className="h-4 w-4 rounded border-slate-300 text-accent focus:ring-accent" /></label>}
+            {selectedIds && onToggleSelection && (!selectableIds || selectableIds.includes(String(ticket.id))) && <label className="flex min-h-14 shrink-0 items-center pl-4 sm:pl-5"><input type="checkbox" checked={selectedIds.includes(String(ticket.id))} onChange={() => onToggleSelection(String(ticket.id))} aria-label={`Select ${ticket.ticket_no ?? `ticket ${ticket.id}`}`} className="h-4 w-4 rounded border-slate-300 text-accent focus:ring-theme-accent" /></label>}
             <div className="min-w-0 flex-1">
             <Link
               href={`/tickets/${ticket.id}`}
               className="group grid gap-3 p-4 transition-colors hover:bg-slate-50/80 focus-ring sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5"
             >
               <div className="flex min-w-0 items-start gap-3">
-                <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500 transition-colors group-hover:bg-blue-50 group-hover:text-accent">
+                <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500 transition-colors group-hover:bg-accent-soft group-hover:text-accent">
                   <TicketIcon className="h-[18px] w-[18px]" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -163,7 +163,7 @@ export function TicketTable({
                     </span>
                   </span>
                   {nextActions[String(ticket.id)] && (
-                    <span className="mt-2 inline-flex rounded-md bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-800">
+                    <span className="mt-2 inline-flex rounded-md bg-accent-soft px-2 py-1 text-[11px] font-semibold text-accent">
                       Next: {nextActions[String(ticket.id)]}
                     </span>
                   )}

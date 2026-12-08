@@ -12,7 +12,6 @@ export type NavIcon =
   | "home"
   | "help"
   | "inbox"
-  | "plus"
   | "shield"
   | "ticket"
   | "users"
@@ -47,9 +46,8 @@ export function getNavItems(
       { label: "IT Support", href: "/it-support", icon: "inbox" },
       { label: "Cost Control Group", href: "/cost-control", icon: "calculator" },
       { label: "Dashboard", href: "/dashboard", icon: "home" },
-      { label: "My Tickets", href: "/tickets", icon: "ticket" },
-      { label: "FAQs", href: "/faqs", icon: "help" },
-      { label: "Open a Ticket", href: "/tickets/new", icon: "plus" },
+      { label: "My requests", href: "/tickets", icon: "ticket" },
+      { label: "Help center", href: "/faqs", icon: "help" },
     ];
   }
 

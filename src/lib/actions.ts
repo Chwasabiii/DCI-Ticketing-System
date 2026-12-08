@@ -105,14 +105,17 @@ async function isItSupportProvider(supabase: Awaited<ReturnType<typeof createCli
 
 export async function signIn(_: unknown, formData: FormData) {
   const email = value(formData, "email");
-  const password = value(formData, "password");
+  const rawPassword = formData.get("password");
+  const password = typeof rawPassword === "string" && rawPassword.length > 0
+    ? rawPassword
+    : null;
 
   if (!email || !password) {
     return { error: "Enter your email and password." };
   }
 
   const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) return { error: error.message };
 
@@ -164,7 +167,7 @@ export async function updateOwnDisplayName(formData: FormData) {
   return { success: true };
 }
 
-export async function updateOwnRequesterDepartment(formData: FormData) {
+export async function updateOwnRequesterDepartment(_: unknown, formData: FormData) {
   const departmentIdValue = value(formData, "requester_department_id");
   if (!departmentIdValue || !/^\d+$/.test(departmentIdValue)) {
     return { error: "Choose an active requester department." };

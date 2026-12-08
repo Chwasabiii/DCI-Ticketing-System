@@ -36,7 +36,7 @@ function SubmitButton() {
   return (
     <Button
       type="submit"
-      className="min-h-11 w-full rounded-control bg-primary text-sm font-medium transition-colors duration-150 hover:bg-primary-hover"
+      className="min-h-11 w-full rounded-control text-sm font-semibold"
       loading={pending}
     >
       {pending ? "Signing in..." : "Sign in"}

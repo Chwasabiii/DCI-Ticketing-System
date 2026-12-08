@@ -23,7 +23,7 @@ export function Button({
       aria-busy={loading || undefined}
       className={cn(
         "focus-ring inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors duration-100 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60",
-        variant === "primary" && "bg-accent text-white hover:bg-blue-700",
+        variant === "primary" && "button-primary",
         variant === "secondary" &&
           "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
         variant === "danger" && "bg-urgent text-white hover:bg-red-700",

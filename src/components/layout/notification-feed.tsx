@@ -80,7 +80,7 @@ export function NotificationFeed({
               <Link
                 href={notification.ticket_id ? `/tickets/${notification.ticket_id}` : "/notifications"}
                 onClick={(event) => void openNotification(event, notification)}
-                className={`focus-ring flex gap-3 px-4 py-3 hover:bg-slate-50 ${notification.is_read ? "bg-white" : "bg-blue-50/60"}`}
+                className={`focus-ring flex gap-3 px-4 py-3 hover:bg-slate-50 ${notification.is_read ? "bg-white" : "bg-accent-soft/60"}`}
               >
                 <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${notification.is_read ? "bg-transparent" : "bg-accent"}`} />
                 <span className="min-w-0 flex-1">

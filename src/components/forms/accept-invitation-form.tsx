@@ -95,7 +95,7 @@ export function AcceptInvitationForm({
       <button
         type="submit"
         disabled={submitting}
-        className="focus-ring min-h-11 rounded-md bg-navy px-4 text-sm font-semibold text-white hover:bg-[#163b68] disabled:cursor-wait disabled:opacity-60"
+        className="button-primary focus-ring min-h-11 rounded-md px-4 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
       >
         {submitting ? "Setting up your account..." : "Set password and continue"}
       </button>

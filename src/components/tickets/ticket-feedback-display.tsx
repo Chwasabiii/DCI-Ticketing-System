@@ -4,7 +4,7 @@ import { formatDateTime } from "@/lib/utils";
 
 export function TicketFeedbackDisplay({ feedback }: { feedback: TicketFeedback | null }) {
   return (
-    <section aria-labelledby="requester-feedback-title" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_30px_rgba(20,40,75,0.06)] sm:p-6">
+    <section aria-labelledby="requester-feedback-title" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card-raised sm:p-6">
       <h2 id="requester-feedback-title" className="text-lg font-bold text-navy">Requester feedback</h2>
       {feedback ? (
         <div className="mt-3">

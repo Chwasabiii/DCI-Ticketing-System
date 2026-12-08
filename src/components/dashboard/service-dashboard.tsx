@@ -6,7 +6,9 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock3,
   Download,
+  Inbox,
   Search,
   UsersRound,
   X
@@ -15,6 +17,7 @@ import { useEffect, useMemo } from "react";
 import { REQUESTER_DEPARTMENT_COLORS } from "@/lib/ticket-theme";
 import { PriorityBadge, StatusBadge } from "@/components/ui/badge";
 import { DashboardOperations } from "@/components/dashboard/dashboard-operations";
+import { DashboardRoleHeader } from "@/components/dashboard/dashboard-role-header";
 import { ProviderDashboardCharts } from "@/components/dashboard/provider-dashboard-charts";
 import { KpiDashboard } from "@/components/dashboard/kpi-dashboard";
 import type { AgentAvailabilityStatus, Asset, RequesterDepartment, ServiceDashboardMetrics, ServiceTeam, Ticket, TicketSlaPolicy } from "@/lib/types";
@@ -232,7 +235,7 @@ export function ServiceDashboard({
       if (leftWaiting !== rightWaiting) return leftWaiting ? 1 : -1;
       return Date.parse(left.created_at ?? "") - Date.parse(right.created_at ?? "");
     });
-  }, [tickets, assetsById, department, query, statusFilter, priorityFilter, categoryFilter, assetFilter, requesterDepartmentFilter, locationFilter, assetTypeFilter, view, currentUserId, slaPolicies]);
+  }, [tickets, assetsById, department, query, statusFilter, priorityFilter, categoryFilter, assetFilter, requesterDepartmentFilter, locationFilter, assetTypeFilter, view, currentUserId, slaPolicies, renderedAt]);
 
   const requestedPage = Number.parseInt(searchParams.get("page") ?? "1", 10);
   const pageCount = Math.max(1, Math.ceil(visibleTickets.length / pageSize));
@@ -283,12 +286,7 @@ export function ServiceDashboard({
   }
 
   function updateDepartment(teamValue: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (teamValue) params.set("team", teamValue);
-    else params.delete("team");
-    params.delete("page");
-    const queryString = params.toString();
-    router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
+    updateParams({ team: teamValue });
   }
 
   function updateRequesterDepartment(departmentValue: string) {
@@ -304,48 +302,63 @@ export function ServiceDashboard({
   const scopeLabel = selectedTeamId && selectedRequesterDepartmentName
     ? `${department.name} · ${selectedRequesterDepartmentName}`
     : selectedRequesterDepartmentName ?? department.name;
-
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5 sm:space-y-6">
-      <header className="relative isolate overflow-hidden rounded-2xl bg-[#172b4d] p-5 text-white shadow-[0_12px_32px_rgba(18,33,58,0.12)] sm:p-7">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-10"
-          style={{ backgroundImage: "radial-gradient(ellipse at 86% 12%, rgba(96, 165, 250, 0.2), transparent 42%), radial-gradient(ellipse at 55% 115%, rgba(16, 185, 129, 0.12), transparent 40%)" }}
-        />
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-sm font-medium text-blue-100">{scopeLabel}</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Dashboard</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100/90">
-              A clear view of ticket ownership, deadlines, and team workload.
-            </p>
+    <div data-role={isAdmin ? "admin" : "support"} className="mx-auto w-full max-w-[1400px] space-y-5 sm:space-y-6">
+      <DashboardRoleHeader
+        role={isAdmin ? "admin" : "support"}
+        roleLabel={isAdmin ? "ADMIN" : department.name.toUpperCase()}
+        title={isAdmin ? "ADMIN DASHBOARD" : `${department.name.toUpperCase()} DASHBOARD`}
+        contextLabel={scopeLabel}
+        subtitle="A clear view of ticket ownership, deadlines, and team workload."
+        action={isAdmin ? (
+          <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
+            <label className="w-full sm:w-56">
+              <span className="role-title-text mb-1.5 block text-xs font-medium">Requester department</span>
+              <StyledSelect
+                label="Filter dashboard by requester department"
+                value={selectedRequesterDepartmentId === null ? "" : String(selectedRequesterDepartmentId)}
+                onChange={updateRequesterDepartment}
+              >
+                <option value="">All requester departments</option>
+                {requesterDepartmentOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </StyledSelect>
+            </label>
+            <label className="w-full sm:w-56">
+              <span className="role-title-text mb-1.5 block text-xs font-medium">Service team</span>
+              <StyledSelect label="Filter dashboard by service team" value={selectedTeamId ? String(selectedTeamId) : ""} onChange={updateDepartment}>
+                <option value="">All service teams</option>
+                {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+              </StyledSelect>
+            </label>
           </div>
-          {isAdmin && (
-            <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
-              <label className="w-full sm:w-56">
-                <span className="mb-1.5 block text-xs font-medium text-blue-100">Requester department</span>
-                <StyledSelect
-                  label="Filter dashboard by requester department"
-                  value={selectedRequesterDepartmentId === null ? "" : String(selectedRequesterDepartmentId)}
-                  onChange={updateRequesterDepartment}
-                >
-                  <option value="">All requester departments</option>
-                  {requesterDepartmentOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </StyledSelect>
-              </label>
-              <label className="w-full sm:w-56">
-                <span className="mb-1.5 block text-xs font-medium text-blue-100">Service team</span>
-                <StyledSelect label="Filter dashboard by service team" value={selectedTeamId ? String(selectedTeamId) : ""} onChange={updateDepartment}>
-                  <option value="">All service teams</option>
-                  {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-                </StyledSelect>
-              </label>
+        ) : (
+          <section aria-label="Queue snapshot" className="w-full rounded-xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm sm:w-56 md:w-60">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/80">Open requests</p>
+              <Inbox aria-hidden="true" className="h-4 w-4 text-white/80" />
             </div>
-          )}
-        </div>
-      </header>
+            <p className="mt-1 text-3xl font-bold tabular-nums text-white">{metrics.open_total}</p>
+            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/20 pt-3">
+              <div>
+                <p className="flex items-center gap-1.5 text-xs text-white/80">
+                  <UsersRound aria-hidden="true" className="h-3.5 w-3.5" />
+                  Unassigned
+                </p>
+                <p className="mt-1 text-lg font-semibold tabular-nums text-white">{metrics.unassigned}</p>
+              </div>
+              <div>
+                <p className="flex items-center gap-1.5 text-xs text-white/80">
+                  <Clock3 aria-hidden="true" className="h-3.5 w-3.5" />
+                  Overdue
+                </p>
+                <p className="mt-1 text-lg font-semibold tabular-nums text-white">{metrics.overdue}</p>
+              </div>
+            </div>
+          </section>
+        )}
+      />
 
+      <div className="space-y-5 sm:space-y-6">
       <DashboardOperations
         tickets={tickets}
         assets={assets}
@@ -397,11 +410,11 @@ export function ServiceDashboard({
         requesterDepartmentId={selectedRequesterDepartmentId}
       />}
 
-      <section aria-labelledby="queue-title" className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
+      <section aria-labelledby="queue-title" className="dashboard-card overflow-hidden rounded-2xl">
         <div className="border-b border-slate-100 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-accent">
+              <span className="dashboard-card-icon h-10 w-10 shrink-0">
                 <UsersRound aria-hidden="true" className="h-5 w-5" />
               </span>
               <div>
@@ -578,7 +591,7 @@ export function ServiceDashboard({
         </div>
       </section>
 
-      <section aria-labelledby="workload-title" className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(20,40,75,0.035)] sm:p-5">
+      <section aria-labelledby="workload-title" className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="workload-title" className="text-base font-semibold text-ink">Workload</h2>
           {isAdmin && (
@@ -628,6 +641,7 @@ export function ServiceDashboard({
           </section>
         </div>
       </section>
+      </div>
     </div>
   );
 }

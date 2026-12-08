@@ -17,17 +17,17 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
-      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#172b4d] via-[#203d69] to-[#31578d] px-6 py-7 text-white shadow-[0_18px_48px_rgba(23,43,77,0.18)] sm:px-8 sm:py-9">
+      <header className="brand-page-hero relative overflow-hidden rounded-3xl px-6 py-7 shadow-brand-hero sm:px-8 sm:py-9">
         <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border-[36px] border-white/[0.06]" />
-        <div className="pointer-events-none absolute right-28 -bottom-32 h-64 w-64 rounded-full bg-blue-300/[0.08] blur-2xl" />
+        <div className="pointer-events-none absolute right-28 -bottom-32 h-64 w-64 rounded-full bg-white/[0.06] blur-2xl" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/10 text-blue-100 ring-1 ring-white/15"><Settings className="h-6 w-6" /></span>
-            <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-200">Account preferences</p><h1 className="mt-1 text-3xl font-bold tracking-tight">Settings</h1><p className="mt-1 text-sm text-blue-100/80">Manage your profile, security, and notifications.</p></div>
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/10 text-dci-gold-soft ring-1 ring-white/15"><Settings className="h-6 w-6" /></span>
+            <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-dci-gold-soft">Account preferences</p><h1 className="mt-1 text-3xl font-bold tracking-tight">Settings</h1><p className="mt-1 text-sm text-neutral-100">Manage your profile, security, and notifications.</p></div>
           </div>
           <div className="flex items-center gap-3 self-start rounded-2xl border border-white/15 bg-white/[0.08] px-4 py-3 backdrop-blur-sm sm:self-auto">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-sm font-bold text-[#244a7c]">{displayName.slice(0, 2).toUpperCase()}</span>
-            <span className="min-w-0"><span className="block max-w-52 truncate text-sm font-semibold">{displayName}</span><span className="mt-0.5 block text-xs text-blue-100/75">{profile?.email}</span></span>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-dci-cream text-sm font-bold text-dci-charcoal">{displayName.slice(0, 2).toUpperCase()}</span>
+            <span className="min-w-0"><span className="block max-w-52 truncate text-sm font-semibold">{displayName}</span><span className="mt-0.5 block text-xs text-dci-gold-soft">{profile?.email}</span></span>
           </div>
         </div>
       </header>

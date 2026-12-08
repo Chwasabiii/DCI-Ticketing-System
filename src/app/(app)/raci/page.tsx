@@ -63,7 +63,7 @@ function AssignmentMark({ code }: { code: RaciCode }) {
   const color = code.includes("A")
     ? "bg-violet-50 text-violet-700 ring-violet-200"
     : code === "R"
-      ? "bg-blue-50 text-blue-700 ring-blue-200"
+      ? "bg-accent-soft text-accent ring-accent-soft"
       : code === "C"
         ? "bg-amber-50 text-amber-700 ring-amber-200"
         : "bg-slate-100 text-slate-600 ring-slate-200";
@@ -77,13 +77,13 @@ export default async function RaciMatrixPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
-      <header className="flex flex-col justify-between gap-5 rounded-3xl bg-[#172b4d] px-6 py-7 text-white shadow-[0_18px_48px_rgba(18,33,58,0.14)] sm:flex-row sm:items-end sm:px-8">
+      <header className="brand-page-hero flex flex-col justify-between gap-5 rounded-3xl px-6 py-7 shadow-brand-hero sm:flex-row sm:items-end sm:px-8">
         <div className="max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-blue-100">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-dci-gold-soft">
             <Workflow className="h-3.5 w-3.5" /> Team operating guide
           </div>
           <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">RACI matrix</h1>
-          <p className="mt-2 text-sm leading-6 text-blue-100/85 sm:text-base">
+          <p className="mt-2 text-sm leading-6 text-neutral-100 sm:text-base">
             A shared view of who owns each step in the support ticket lifecycle.
           </p>
         </div>
@@ -102,7 +102,7 @@ export default async function RaciMatrixPage() {
         </div>
       </header>
 
-      <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm leading-5 text-blue-950">
+      <div className="flex items-start gap-3 rounded-xl border border-accent-soft bg-accent-soft/70 px-4 py-3 text-sm leading-5 text-accent">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
         <p>This is a proposed operating model based on the roles and workflow currently in PMSG Desk. RACI clarifies ownership; application and database permissions still control what each role can do.</p>
       </div>
@@ -122,7 +122,7 @@ export default async function RaciMatrixPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {activities.map((activity) => (
-                <tr key={activity.name} className="transition-colors hover:bg-blue-50/30">
+                <tr key={activity.name} className="transition-colors hover:bg-accent-soft/30">
                   <th scope="row" className="sticky left-0 z-10 bg-white px-5 py-4 text-left sm:px-6">
                     <span className="block text-sm font-semibold text-navy">{activity.name}</span>
                     <span className="mt-1 block max-w-sm text-xs font-normal leading-5 text-slate-500">{activity.description}</span>

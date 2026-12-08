@@ -35,9 +35,9 @@ export function FaqAssistant() {
   }
 
   return (
-    <section className="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="faq-assistant-title">
+    <section className="rounded-2xl border border-accent-soft bg-white p-5 shadow-sm sm:p-6" aria-labelledby="faq-assistant-title">
       <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-accent"><BookOpen className="h-5 w-5" /></span>
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent-soft text-accent"><BookOpen className="h-5 w-5" /></span>
         <div>
           <h2 id="faq-assistant-title" className="font-bold text-navy">Find an FAQ answer</h2>
           <p className="text-sm text-slate-600">Search published support answers and see the original FAQ.</p>
@@ -53,7 +53,7 @@ export function FaqAssistant() {
           placeholder="Search with a question about getting support..."
           className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-4 text-sm focus-ring"
         />
-        <button disabled={busy || !question.trim()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
+        <button disabled={busy || !question.trim()} className="button-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60">
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
           {busy ? "Searching..." : "Search"}
         </button>

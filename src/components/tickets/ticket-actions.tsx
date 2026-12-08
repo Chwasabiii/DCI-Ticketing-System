@@ -269,8 +269,8 @@ export function TicketActions({
   }
 
   return (
-    <div className={compact || workspace ? "" : "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_8px_100px_rgba(20,40,75,0.06)]"}>
-      {!compact && !workspace && <div className="h-1.5 bg-gradient-to-r from-accent via-blue-400 to-indigo-300" />}
+    <div className={compact || workspace ? "" : "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-overlay"}>
+      {!compact && !workspace && <div className="h-1.5 bg-gradient-to-r from-dci-gold-strong via-dci-gold to-dci-gold-soft" />}
       {confirmDialog}
       <div className={compact || workspace ? "" : "p-5 sm:p-7"}>
         {!compact && !workspace && <div className="mb-3 flex items-center justify-between gap-3">
@@ -354,7 +354,7 @@ export function TicketActions({
                     <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
                   </select>
                 </label>
-                <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900 sm:col-span-2">Priority matrix result: <strong className="capitalize">{calculatedPriority}</strong></p>
+                <p className="rounded-lg bg-accent-soft px-3 py-2 text-xs text-accent sm:col-span-2">Priority matrix result: <strong className="capitalize">{calculatedPriority}</strong></p>
                 <div className="sm:col-span-2"><PriorityMatrixGuide /></div>
               </div>
               <input type="hidden" name="status" value={routingStatus} />

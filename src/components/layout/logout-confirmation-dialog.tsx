@@ -35,7 +35,7 @@ export function LogoutConfirmationDialog({
       }}
       className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md border-0 bg-transparent p-0 text-inherit backdrop:bg-navy/55 backdrop:backdrop-blur-sm"
     >
-      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_24px_80px_rgba(18,33,58,0.24)]">
+      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-dialog">
         <div className="h-1.5 bg-gradient-to-r from-rose-400 via-urgent to-red-600" />
         <div className="p-6 sm:p-7">
           <div className="flex items-start gap-4">

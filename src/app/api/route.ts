@@ -151,8 +151,8 @@ export async function GET(request: Request) {
       now
     );
     const activeAgentCount = agent ? 1 : Math.max(1, agentRows?.length ?? 0);
-    const metricKeys = ["firstResponseHours", "averageResolutionHours", "slaComplianceRate", "overdueCount", "repeatRate", "ticketsPerAgent", "backlog"] as const;
-    const series: Record<(typeof metricKeys)[number], Array<number | null>> = {
+    type KpiMetricKey = "firstResponseHours" | "averageResolutionHours" | "slaComplianceRate" | "overdueCount" | "repeatRate" | "ticketsPerAgent" | "backlog";
+    const series: Record<KpiMetricKey, Array<number | null>> = {
       firstResponseHours: [], averageResolutionHours: [], slaComplianceRate: [], overdueCount: [], repeatRate: [], ticketsPerAgent: [], backlog: []
     };
     for (let index = 0; index < periodDays; index += 1) {

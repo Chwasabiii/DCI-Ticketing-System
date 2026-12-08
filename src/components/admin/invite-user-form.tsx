@@ -126,7 +126,7 @@ export function InviteUserForm({
                     name="roles"
                     value={role.name}
                     disabled={submitting}
-                    className="h-4 w-4 rounded border-slate-300 text-accent focus:ring-accent"
+                    className="h-4 w-4 rounded border-slate-300 text-accent focus:ring-theme-accent"
                   />
                   {role.name}
                 </label>
@@ -138,7 +138,7 @@ export function InviteUserForm({
         {error && <div className="md:col-span-2"><FeedbackMessage type="error">{error}</FeedbackMessage></div>}
         {message && <div className="md:col-span-2"><FeedbackMessage type="success">{message}</FeedbackMessage></div>}
         <div className="flex flex-wrap gap-3 md:col-span-2">
-          <Button type="submit" loading={submitting} className="bg-navy hover:bg-[#163b68]">
+          <Button type="submit" loading={submitting}>
             <Send className="h-4 w-4" />
             {submitting ? "Sending invitation..." : "Send invitation"}
           </Button>

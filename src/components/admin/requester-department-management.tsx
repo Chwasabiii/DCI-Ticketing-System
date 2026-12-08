@@ -42,7 +42,7 @@ export function RequesterDepartmentManagement({ departments }: { departments: Re
           <input name="code" maxLength={30} defaultValue={editing?.code ?? ""} className="min-h-10 rounded-lg border border-slate-200 px-3" />
         </label>
         {editing && <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" name="is_active" value="true" checked={editing.is_active} onChange={(event) => setEditing({ ...editing, is_active: event.target.checked })} className="h-4 w-4 rounded border-slate-300 text-accent focus:ring-accent" />
+          <input type="checkbox" name="is_active" value="true" checked={editing.is_active} onChange={(event) => setEditing({ ...editing, is_active: event.target.checked })} className="h-4 w-4 rounded border-slate-300 text-accent focus:ring-theme-accent" />
           Active and available for new requesters
           <input type="hidden" name="is_active" value={editing.is_active ? "true" : "false"} />
         </label>}

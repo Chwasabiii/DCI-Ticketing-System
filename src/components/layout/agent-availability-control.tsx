@@ -29,8 +29,8 @@ export function AgentAvailabilityControl({ enabled, userId }: { enabled: boolean
   }, [enabled, userId]);
   if (!enabled) return null;
   const isOnline = status === "available" || status === "busy";
-  return <span aria-label={`Your status is ${isOnline ? "online" : "offline"}`} className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 sm:inline-flex">
-    <span aria-hidden="true" className={`h-2 w-2 rounded-full ${isOnline ? "bg-emerald-500" : "bg-slate-400"}`} />
+  return <span aria-label={`Your status is ${isOnline ? "online" : "offline"}`} className="role-topbar-control hidden items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold sm:inline-flex">
+    <span aria-hidden="true" className={`h-2 w-2 rounded-full ${isOnline ? "bg-emerald-400" : "bg-slate-400"}`} />
     {isOnline ? "Online" : "Offline"}
   </span>;
 }

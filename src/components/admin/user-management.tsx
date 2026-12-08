@@ -163,17 +163,17 @@ export function UserManagement({
     <section className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
         {[
-          { label: "Total accounts", count: users.length, icon: Users, tone: "bg-blue-50 text-blue-700" },
+          { label: "Total accounts", count: users.length, icon: Users, tone: "bg-accent-soft text-accent" },
           { label: "Active", count: activeCount, icon: UserCheck, tone: "bg-emerald-50 text-emerald-700" },
           { label: "Deactivated", count: inactiveCount, icon: UserX, tone: "bg-slate-100 text-slate-600" }
         ].map(({ label, count, icon: Icon, tone }) => (
-          <div key={label} className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(20,40,75,0.035)] transition-shadow hover:shadow-soft">
+          <div key={label} className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card transition-shadow hover:shadow-soft">
             <span className={`grid h-11 w-11 place-items-center rounded-xl ${tone}`}><Icon className="h-5 w-5" /></span>
             <span><span className="block text-2xl font-bold leading-none text-navy">{count}</span><span className="mt-1 block text-xs font-medium text-slate-500">{label}</span></span>
           </div>
         ))}
       </div>
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
       <div className="border-b border-slate-100 p-4 sm:p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -212,7 +212,7 @@ export function UserManagement({
             <label className="grid gap-1 text-xs font-semibold text-slate-600">Sort by<select value={sortBy} onChange={(event) => { setSortBy(event.target.value); setPage(1); }} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 focus-ring"><option value="name">Name</option><option value="type">Account type</option><option value="status">Status</option></select></label>
           </div>
         </div>
-        {hasFilters && <button type="button" onClick={clearFilters} className="mt-3 inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-accent hover:text-blue-800"><X className="h-3.5 w-3.5" /> Clear filters</button>}
+        {hasFilters && <button type="button" onClick={clearFilters} className="mt-3 inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-accent hover:text-accent-strong"><X className="h-3.5 w-3.5" /> Clear filters</button>}
         {error && <div className="mt-4"><FeedbackMessage type="error">{error}</FeedbackMessage></div>}
         {notice && <div className="mt-4"><FeedbackMessage type="success">{notice}</FeedbackMessage></div>}
       </div>
@@ -228,8 +228,8 @@ export function UserManagement({
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2"><Badge value={accountTypeLabel(user.user_side)} />{user.service_team && <Badge value={user.service_team.name} className="normal-case tracking-normal" />}{user.requester_department && <Badge value={user.requester_department.name} className="normal-case tracking-normal" />}{user.employee_roles.map((role) => <Badge key={role} value={role} className="normal-case tracking-normal" />)}{user.invitation_pending && <span className="text-xs font-medium text-amber-700">Invitation pending</span>}</div>
             <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
-              {!isSelf && <button type="button" onClick={() => { setEditing(user); setError(null); setNotice(null); }} disabled={busyId === user.id} className="min-h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50">Edit account</button>}
-              <button type="button" onClick={() => void handleStatus(user)} disabled={isSelf || busyId === user.id} className="min-h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50 disabled:opacity-50">{busyId === user.id ? <span className="inline-flex items-center gap-1.5"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />Saving…</span> : isActive ? "Deactivate" : "Restore access"}</button>
+              {!isSelf && <button type="button" onClick={() => { setEditing(user); setError(null); setNotice(null); }} disabled={busyId === user.id} className="min-h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-accent-soft hover:bg-accent-soft">Edit account</button>}
+              <button type="button" onClick={() => void handleStatus(user)} disabled={isSelf || busyId === user.id} className="min-h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-accent-soft hover:bg-accent-soft disabled:opacity-50">{busyId === user.id ? <span className="inline-flex items-center gap-1.5"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />Saving…</span> : isActive ? "Deactivate" : "Restore access"}</button>
             </div>
             {isSelf && <p className="mt-2 text-xs text-slate-500">Your admin access is protected.</p>}
           </article>;
@@ -360,7 +360,7 @@ function EditManagedUserForm({
       <form onSubmit={(event) => void onSubmit(event, user.id, side)} className="grid gap-5">
         <input type="hidden" name="user_id" value={user.id} />
         <div>
-          <div className="flex items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-accent"><ShieldCheck className="h-5 w-5" /></span><span><h3 id="edit-user-title" className="text-lg font-bold text-navy">Edit account</h3><p className="mt-1 text-sm text-slate-600">Change access, service team, and provider responsibilities.</p></span></div><button type="button" onClick={onClose} disabled={saving} aria-label="Close dialog" className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button></div>
+          <div className="flex items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-accent-soft text-accent"><ShieldCheck className="h-5 w-5" /></span><span><h3 id="edit-user-title" className="text-lg font-bold text-navy">Edit account</h3><p className="mt-1 text-sm text-slate-600">Change access, service team, and provider responsibilities.</p></span></div><button type="button" onClick={onClose} disabled={saving} aria-label="Close dialog" className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button></div>
           <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700">{user.full_name ?? user.email ?? "Account"}</p>
         </div>
         <label className="grid gap-2 text-sm font-semibold text-slate-700">
@@ -394,8 +394,8 @@ function EditManagedUserForm({
             {roles.length === 0 ? <p className="text-sm text-amber-800">No service provider roles are configured.</p> : (
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {roles.map((role) => (
-                <label key={role.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-100 px-3 py-3 text-sm text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50/50">
-                    <input type="checkbox" name="role_ids" value={role.id} checked={selectedRoles.includes(role.id)} onChange={() => toggleRole(role.id)} disabled={saving} className="h-4 w-4 rounded border-slate-300 text-accent focus:ring-accent" />
+                <label key={role.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-100 px-3 py-3 text-sm text-slate-700 transition-colors hover:border-accent-soft hover:bg-accent-soft/50">
+                    <input type="checkbox" name="role_ids" value={role.id} checked={selectedRoles.includes(role.id)} onChange={() => toggleRole(role.id)} disabled={saving} className="h-4 w-4 rounded border-slate-300 text-accent focus:ring-theme-accent" />
                     {role.name}
                   </label>
                 ))}
@@ -406,7 +406,7 @@ function EditManagedUserForm({
         )}
         <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white p-4 sm:static sm:mx-0 sm:mb-0 sm:flex-row sm:justify-end sm:border-0 sm:p-0">
           <button type="button" onClick={onClose} disabled={saving} className="focus-ring min-h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100">Cancel</button>
-          <button type="submit" disabled={saving || (side === "employee" && selectedRoles.length === 0)} className="focus-ring min-h-11 rounded-xl bg-navy px-5 text-sm font-semibold text-white transition-colors hover:bg-[#163b68] disabled:cursor-wait disabled:opacity-60">{saving ? <span className="inline-flex items-center gap-2"><LoaderCircle className="h-4 w-4 animate-spin" />Saving…</span> : "Save changes"}</button>
+          <button type="submit" disabled={saving || (side === "employee" && selectedRoles.length === 0)} className="button-primary focus-ring min-h-11 rounded-xl px-5 text-sm font-semibold transition-colors disabled:cursor-wait disabled:opacity-60">{saving ? <span className="inline-flex items-center gap-2"><LoaderCircle className="h-4 w-4 animate-spin" />Saving…</span> : "Save changes"}</button>
         </div>
       </form>
     </div>

@@ -2,7 +2,7 @@ export default function DashboardLoading() {
   return (
     <div role="status" aria-label="Loading dashboard" className="mx-auto max-w-[1400px] space-y-5 sm:space-y-6">
       <span className="sr-only">Loading dashboard...</span>
-      <header className="rounded-2xl bg-[#172b4d] p-5 shadow-[0_12px_32px_rgba(18,33,58,0.12)] sm:p-7">
+      <header className="dashboard-role-header overflow-hidden rounded-2xl p-5 sm:p-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
             <div className="h-4 w-36 animate-pulse rounded bg-white/20" />
@@ -25,11 +25,28 @@ export default function DashboardLoading() {
         ))}
       </section>
 
+      <section aria-label="Loading recent requests" className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
+        <div className="border-b border-slate-100 p-4 sm:p-5">
+          <div className="h-6 w-40 animate-pulse rounded bg-slate-100" />
+        </div>
+        <div aria-hidden="true" className="divide-y divide-slate-100">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div key={index} className="flex items-center justify-between gap-4 p-4 sm:px-5">
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-4 w-2/3 animate-pulse rounded bg-slate-100" />
+                <div className="h-3 w-1/3 animate-pulse rounded bg-slate-100" />
+              </div>
+              <div className="h-6 w-28 animate-pulse rounded-full bg-slate-100" />
+            </div>
+          ))}
+        </div>
+      </section>
+
       <section aria-label="Loading ticket queue" className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
         <div className="border-b border-slate-100 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 animate-pulse rounded-xl bg-blue-50" />
+              <div className="h-10 w-10 animate-pulse rounded-xl bg-slate-100" />
               <div className="space-y-2">
                 <div className="h-4 w-28 animate-pulse rounded bg-slate-200" />
                 <div className="h-3 w-40 animate-pulse rounded bg-slate-100" />

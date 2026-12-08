@@ -94,7 +94,7 @@ export function SlaManagement({ policies, holidays }: { policies: TicketSlaPolic
             Holiday name
             <input name="name" type="text" required maxLength={120} disabled={holidayBusy} placeholder="Holiday name" className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm focus-ring" />
           </label>
-          <button type="submit" disabled={holidayBusy} className="min-h-10 self-end rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white focus-ring disabled:opacity-50">
+          <button type="submit" disabled={holidayBusy} className="button-primary min-h-10 self-end rounded-lg px-4 py-2.5 text-sm font-semibold focus-ring disabled:opacity-50">
             {holidayBusy ? "Saving..." : "Add holiday"}
           </button>
         </form>

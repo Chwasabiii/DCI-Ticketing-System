@@ -31,15 +31,15 @@ export function CcgBusinessHolidayCalendar({ holidays }: { holidays: BusinessHol
     setBusy(false);
   }
 
-  return <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_4px_18px_rgba(20,40,75,0.025)] sm:p-6">
+  return <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card sm:p-6">
     <div className="flex items-start gap-3">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-accent"><CalendarDays className="h-5 w-5" /></span>
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><CalendarDays className="h-5 w-5" /></span>
       <div><h2 className="font-bold text-navy">CCG business holidays</h2><p className="mt-1 max-w-3xl text-sm leading-5 text-slate-500">Vendor search targets count weekdays and skip dates on this calendar. Add your organization’s holidays here; dates use UTC for deadline calculation.</p></div>
     </div>
     <form onSubmit={addHoliday} className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
       <label className="grid gap-1 text-xs font-semibold text-slate-600">Date<input name="holiday_date" type="date" required className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm" /></label>
       <label className="grid gap-1 text-xs font-semibold text-slate-600">Holiday name<input name="name" required maxLength={120} placeholder="Holiday name" className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm" /></label>
-      <button disabled={busy} className="self-end rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Add holiday</button>
+      <button disabled={busy} className="button-primary self-end rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-50">Add holiday</button>
     </form>
     {message && <p role="status" className="mt-3 text-sm text-slate-600">{message}</p>}
     {holidays.length ? <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-100">

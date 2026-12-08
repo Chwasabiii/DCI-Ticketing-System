@@ -8,7 +8,7 @@ export default async function NotificationsPage() {
   return (
     <div className="mx-auto max-w-4xl rounded-lg bg-white p-8 shadow-soft">
       <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-md bg-blue-50 text-accent">
+        <span className="grid h-10 w-10 place-items-center rounded-md bg-accent-soft text-accent">
           <Bell className="h-5 w-5" />
         </span>
         <div>

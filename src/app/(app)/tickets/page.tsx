@@ -46,7 +46,7 @@ export default async function TicketsPage() {
           {profile?.user_side === "client" && (
             <Link
               href="/tickets/new"
-              className="focus-ring inline-flex min-h-9 shrink-0 items-center gap-2 rounded-control bg-accent-strong px-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover"
+              className="button-primary focus-ring inline-flex min-h-9 shrink-0 items-center gap-2 rounded-control px-3 text-sm font-semibold transition-colors duration-150"
             >
               <Plus className="h-4 w-4" />
               New ticket

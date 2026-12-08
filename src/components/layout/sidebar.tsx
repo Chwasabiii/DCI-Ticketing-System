@@ -14,7 +14,6 @@ import {
   Gauge,
   Home,
   Inbox,
-  PlusCircle,
   Shield,
   Ticket,
   Users,
@@ -37,7 +36,6 @@ const icons: Record<NavIcon, typeof Home> = {
   home: Home,
   help: CircleHelp,
   inbox: Inbox,
-  plus: PlusCircle,
   shield: Shield,
   ticket: Ticket,
   users: Users,
@@ -46,15 +44,14 @@ const icons: Record<NavIcon, typeof Home> = {
 
 export function Sidebar({ items, userSide }: { items: NavItem[]; userSide: UserSide }) {
   const pathname = usePathname();
-  const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const expanded = hovered || focused;
+  const expanded = focused;
+  const dataRole = userSide === "admin" ? "admin" : userSide === "client" ? "requester" : "support";
 
   return (
     <aside
       aria-label="Primary navigation"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      data-role={dataRole}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -62,21 +59,22 @@ export function Sidebar({ items, userSide }: { items: NavItem[]; userSide: UserS
         }
       }}
       className={cn(
-        "hidden overflow-hidden bg-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:transition-[width] md:duration-[360ms] md:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:md:transition-none",
-        expanded ? "md:w-[17rem]" : "md:w-[5.25rem]"
+        "role-sidebar group/sidebar hidden overflow-hidden md:sticky md:top-0 md:flex md:h-screen md:w-[5.25rem] md:flex-col md:transition-[width] md:duration-[360ms] md:ease-[cubic-bezier(0.22,1,0.36,1)] md:hover:w-[17rem] md:focus-within:w-[17rem] motion-reduce:md:transition-none"
       )}
     >
       <div
         className={cn(
           "flex h-[4.5rem] shrink-0 items-center transition-[gap,padding] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-          expanded ? "gap-3 px-5" : "justify-center gap-0 px-3"
+          expanded
+            ? "gap-3 px-5"
+            : "justify-center gap-0 px-3 md:group-hover/sidebar:justify-start md:group-hover/sidebar:gap-3 md:group-hover/sidebar:px-5 md:group-focus-within/sidebar:justify-start md:group-focus-within/sidebar:gap-3 md:group-focus-within/sidebar:px-5"
         )}
       >
         <Link
           href="/dashboard"
           aria-label="Go to dashboard"
           title="Dashboard"
-          className="focus-ring grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-navy text-sm font-black tracking-tight text-white shadow-sm hover:bg-[#1d3558]"
+          className="role-sidebar-mark focus-ring grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-black tracking-tight shadow-sm"
         >
           DCI
         </Link>
@@ -84,12 +82,12 @@ export function Sidebar({ items, userSide }: { items: NavItem[]; userSide: UserS
           aria-hidden={!expanded}
           className={cn(
             "overflow-hidden whitespace-nowrap transition-[max-width,transform] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-            expanded ? "max-w-40 translate-x-0" : "max-w-0 translate-x-1"
+            expanded ? "max-w-40 translate-x-0" : "max-w-0 translate-x-1 md:group-hover/sidebar:max-w-40 md:group-hover/sidebar:translate-x-0 md:group-focus-within/sidebar:max-w-40 md:group-focus-within/sidebar:translate-x-0"
           )}
         >
-          <div className={cn("transition-opacity motion-reduce:transition-none", expanded ? "delay-75 duration-200 opacity-100" : "duration-100 opacity-0")}>
-            <p className="text-sm font-bold tracking-tight text-navy">PMSG Desk</p>
-            <p className="mt-0.5 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">Support center</p>
+          <div className={cn("transition-opacity motion-reduce:transition-none", expanded ? "delay-75 duration-200 opacity-100" : "duration-100 opacity-0 md:group-hover/sidebar:opacity-100 md:group-focus-within/sidebar:opacity-100")}>
+            <p className="text-sm font-bold tracking-tight">PMSG Desk</p>
+            <p className="role-sidebar-muted mt-0.5 text-[11px] font-medium uppercase tracking-[0.12em]">Support center</p>
           </div>
         </div>
       </div>
@@ -97,11 +95,11 @@ export function Sidebar({ items, userSide }: { items: NavItem[]; userSide: UserS
         <p
           aria-hidden={!expanded}
           className={cn(
-            "overflow-hidden whitespace-nowrap px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 transition-[max-height,margin] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-            expanded ? "mb-3 max-h-5" : "mb-0 max-h-0"
+            "role-sidebar-muted overflow-hidden whitespace-nowrap px-3 text-[10px] font-bold uppercase tracking-[0.16em] transition-[max-height,margin] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+            expanded ? "mb-3 max-h-5" : "mb-0 max-h-0 md:group-hover/sidebar:mb-3 md:group-hover/sidebar:max-h-5 md:group-focus-within/sidebar:mb-3 md:group-focus-within/sidebar:max-h-5"
           )}
         >
-          <span className={cn("inline-block transition-opacity motion-reduce:transition-none", expanded ? "delay-75 duration-200 opacity-100" : "duration-100 opacity-0")}>
+          <span className={cn("inline-block transition-opacity motion-reduce:transition-none", expanded ? "delay-75 duration-200 opacity-100" : "duration-100 opacity-0 md:group-hover/sidebar:opacity-100 md:group-focus-within/sidebar:opacity-100")}>
             Workspace
           </span>
         </p>
@@ -114,33 +112,33 @@ export function Sidebar({ items, userSide }: { items: NavItem[]; userSide: UserS
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
+              aria-label={item.label}
               className={cn(
-                "group flex min-h-11 items-center rounded-xl text-[13px] font-semibold text-slate-600 transition-[gap,padding,background-color,color,box-shadow,transform] duration-[200ms] ease-out motion-reduce:transition-none hover:bg-slate-50 hover:text-navy",
-                expanded ? "gap-3 px-3" : "justify-center gap-0 px-0",
-                item.href === "/tickets/new" && "mt-2 min-h-12 border border-blue-500/20 bg-gradient-to-r from-[#3969e8] to-[#3159c8] text-white shadow-[0_5px_14px_rgba(49,89,200,0.24)] hover:-translate-y-0.5 hover:from-[#315fd9] hover:to-[#294eaf] hover:text-white hover:shadow-[0_8px_18px_rgba(49,89,200,0.3)] active:translate-y-0",
+                "role-sidebar-link group relative flex min-h-11 items-center rounded-xl text-[13px] font-semibold transition-[gap,padding,background-color,color,box-shadow,transform] duration-[200ms] ease-out motion-reduce:transition-none",
+                expanded
+                  ? "gap-3 px-3"
+                  : "justify-center gap-0 px-0 md:group-hover/sidebar:justify-start md:group-hover/sidebar:gap-3 md:group-hover/sidebar:px-3 md:group-focus-within/sidebar:justify-start md:group-focus-within/sidebar:gap-3 md:group-focus-within/sidebar:px-3",
+                item.href === "/tickets/new" && "role-sidebar-primary mt-2 min-h-12",
                 item.href === "/tickets/new" && expanded && "mb-4",
-                active && item.href !== "/tickets/new" && "bg-blue-50 text-accent",
-                active && item.href === "/tickets/new" && "ring-2 ring-blue-100"
+                active && item.href === "/tickets/new" && "ring-2 ring-dci-gold-soft/80",
+                active && item.href !== "/tickets/new" && "role-sidebar-active"
               )}
-              title={!expanded ? item.label : undefined}
+              title={item.label}
             >
-              {item.href === "/tickets/new" ? (
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/15 ring-1 ring-inset ring-white/20 transition-colors group-hover:bg-white/20">
-                  <Icon className="h-[18px] w-[18px]" />
-                </span>
-              ) : (
-                <Icon className={cn("h-[18px] w-[18px] shrink-0", active && "text-accent")} />
-              )}
+              <Icon className={cn("h-[18px] w-[18px] shrink-0", active && item.href !== "/tickets/new" && "role-sidebar-active-icon")} />
               <span
                 aria-hidden={!expanded}
                 className={cn(
                   "overflow-hidden whitespace-nowrap transition-[max-width,transform] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-                  expanded ? "max-w-44 translate-x-0" : "max-w-0 translate-x-1"
+                  expanded ? "max-w-44 translate-x-0" : "max-w-0 translate-x-1 md:group-hover/sidebar:max-w-44 md:group-hover/sidebar:translate-x-0 md:group-focus-within/sidebar:max-w-44 md:group-focus-within/sidebar:translate-x-0"
                 )}
               >
-                <span className={cn("inline-block transition-opacity motion-reduce:transition-none", expanded ? "delay-75 duration-200 opacity-100" : "duration-100 opacity-0")}>
+                <span className={cn("inline-block transition-opacity motion-reduce:transition-none", expanded ? "delay-75 duration-200 opacity-100" : "duration-100 opacity-0 md:group-hover/sidebar:opacity-100 md:group-focus-within/sidebar:opacity-100")}>
                   {item.label}
                 </span>
+              </span>
+              <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-full z-50 mt-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg group-hover:block group-focus-visible:block">
+                {item.label}
               </span>
             </Link>
           );
@@ -150,17 +148,17 @@ export function Sidebar({ items, userSide }: { items: NavItem[]; userSide: UserS
         <div
           aria-hidden={!expanded}
           className={cn(
-            "mx-3 overflow-hidden rounded-xl bg-slate-50 transition-[max-height,margin,padding] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-            expanded ? "mb-3 max-h-40 p-3.5" : "mb-0 max-h-0 p-0"
+            "role-sidebar-panel mx-3 overflow-hidden rounded-xl transition-[max-height,margin,padding] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+            expanded ? "mb-3 max-h-40 p-3.5" : "mb-0 max-h-0 p-0 md:group-hover/sidebar:mb-3 md:group-hover/sidebar:max-h-40 md:group-hover/sidebar:p-3.5 md:group-focus-within/sidebar:mb-3 md:group-focus-within/sidebar:max-h-40 md:group-focus-within/sidebar:p-3.5"
           )}
         >
-          <div className={cn("transition-opacity motion-reduce:transition-none", expanded ? "delay-75 duration-200 opacity-100" : "duration-100 opacity-0")}>
-            <div className="flex items-center gap-2 text-sm font-semibold text-navy">
-              <CircleHelp className="h-4 w-4 text-accent" />
+          <div className={cn("transition-opacity motion-reduce:transition-none", expanded ? "delay-75 duration-200 opacity-100" : "duration-100 opacity-0 md:group-hover/sidebar:opacity-100 md:group-focus-within/sidebar:opacity-100")}>
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <CircleHelp className="role-sidebar-accent h-4 w-4" />
               Need a hand?
             </div>
-            <p className="mt-1 text-xs leading-5 text-slate-500">Find answers in the support guide.</p>
-            <Link href="/faqs" className="mt-2 inline-flex text-xs font-bold text-accent hover:underline">
+            <p className="role-sidebar-muted mt-1 text-xs leading-5">Find answers in the support guide.</p>
+            <Link href="/faqs" className="role-sidebar-accent mt-2 inline-flex text-xs font-bold hover:underline">
               Browse FAQs
             </Link>
           </div>

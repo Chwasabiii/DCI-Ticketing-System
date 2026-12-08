@@ -20,9 +20,14 @@ type DashboardPageProps = {
   searchParams: Promise<{ team?: string; requester_department_id?: string; location?: string; asset_type?: string; asset?: string; q?: string; status?: string; priority?: string; category?: string; view?: string }>;
 };
 
+function getCurrentTimestamp() {
+  return Date.now();
+}
+
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const { profile } = await measureTiming("/dashboard", "dashboard.auth-profile-check", getCurrentContext);
   if (!profile) redirect("/login");
+  const renderedAt = getCurrentTimestamp();
 
   if (profile.user_side === "client") {
     let tickets;
@@ -49,6 +54,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         tickets={tickets}
         slaPolicies={slaPolicies}
         loadError={loadError}
+        renderedAt={renderedAt}
       />
     );
   }
@@ -92,8 +98,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       ? getServiceDepartmentConfig(selectedTeam.slug, selectedTeam.name)
       : allDepartmentsConfig
     : getServiceDepartmentConfig(profile.service_team?.slug, profile.service_team?.name);
-  const renderedAt = Date.now();
-
   return (
     <ServiceDashboard
       tickets={tickets}

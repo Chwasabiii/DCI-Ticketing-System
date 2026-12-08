@@ -23,7 +23,7 @@ import {
   getProfileSummary,
   getTicketSlaPolicies,
 } from "@/lib/data";
-import { formatDate, formatDateTime, getTicketResolutionDueLabel, needsTicketPriorityReview } from "@/lib/utils";
+import { formatDateTime, getTicketResolutionDueLabel, needsTicketPriorityReview } from "@/lib/utils";
 
 function formatElapsed(seconds: number) {
   const hours = Math.floor(seconds / 3600);
@@ -184,7 +184,7 @@ export default async function TicketDetailPage({
         {isItTicket && <TicketStatusBar ticket={ticket} department="IT Support" />}
         <div className={`grid items-stretch gap-5 ${canViewTicketActions || canUseQuickActions ? "xl:grid-cols-[minmax(0,1fr)_340px]" : "grid-cols-1"}`}>
         <div className="h-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_8px_30px_rgba(20,40,75,0.06)]">
-          <div className="h-1.5 bg-gradient-to-r from-accent via-blue-400 to-indigo-300" />
+          <div className="h-1.5 bg-gradient-to-r from-dci-gold-strong via-dci-gold to-dci-gold-soft" />
           <div className="p-5 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -324,8 +324,8 @@ export default async function TicketDetailPage({
         </div>
         {(canUseQuickActions || canViewTicketActions) && <aside className="h-full space-y-5 xl:sticky xl:top-5">
           {canUseQuickActions && <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_8px_30px_rgba(20,40,75,0.08)]">
-            <div className="h-1.5 bg-gradient-to-r from-accent via-blue-400 to-indigo-300" />
-            <div className="border-b border-slate-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 px-5 py-4">
+            <div className="h-1.5 bg-gradient-to-r from-dci-gold-strong via-dci-gold to-dci-gold-soft" />
+            <div className="border-b border-slate-100 bg-gradient-to-br from-dci-cream/60 via-white to-neutral-50 px-5 py-4">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Ticket workspace</p>
               <h2 className="mt-1 text-lg font-bold text-navy">Manage request</h2>
               <p className="mt-1 text-xs leading-5 text-slate-500">{isCcgTicket ? "Review the CCG request, record its database and vendor decisions, and prepare the response." : "Assign ownership, move the request forward, and send the completed response."}</p>

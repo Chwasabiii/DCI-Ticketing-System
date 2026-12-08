@@ -152,7 +152,7 @@ export function FaqManagement({ entries, resolvedTickets }: { entries: FaqEntry[
             <button
               type="submit"
               disabled={busyId !== null}
-              className="focus-ring min-h-10 rounded-md bg-navy px-4 text-sm font-semibold text-white hover:bg-[#163b68] disabled:opacity-60"
+              className="button-primary focus-ring min-h-10 rounded-md px-4 text-sm font-semibold disabled:opacity-60"
             >
               {busyId === "" ? "Adding..." : "Add FAQ"}
             </button>
@@ -160,9 +160,9 @@ export function FaqManagement({ entries, resolvedTickets }: { entries: FaqEntry[
         </form>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-blue-100 bg-white shadow-soft">
-        <div className="flex items-start gap-3 border-b border-blue-100 bg-gradient-to-r from-blue-50 to-indigo-50 px-5 py-4 sm:px-6">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-accent shadow-sm ring-1 ring-blue-100"><Sparkles className="h-5 w-5" /></span>
+      <section className="overflow-hidden rounded-xl border border-accent-soft bg-white shadow-soft">
+        <div className="flex items-start gap-3 border-b border-accent-soft bg-gradient-to-r from-accent-soft to-white px-5 py-4 sm:px-6">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-accent shadow-sm ring-1 ring-accent-soft"><Sparkles className="h-5 w-5" /></span>
           <div>
             <h2 className="text-lg font-bold text-navy">Turn resolved tickets into FAQ articles</h2>
             <p className="mt-1 text-sm leading-5 text-slate-600">Create an unpublished draft from a completed solution. Review the wording and publish it when it is ready.</p>
@@ -183,7 +183,7 @@ export function FaqManagement({ entries, resolvedTickets }: { entries: FaqEntry[
                   type="button"
                   onClick={() => void handleCreateDraft(ticket.id)}
                   disabled={busyId !== null || draftingTicketId !== null}
-                  className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-navy px-4 text-sm font-semibold text-white transition hover:bg-[#163b68] disabled:opacity-60"
+                  className="button-primary inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition disabled:opacity-60"
                 >
                   {draftingTicketId === ticket.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <BookOpen className="h-4 w-4" />}
                   {draftingTicketId === ticket.id ? "Creating draft…" : "Create FAQ draft"}
@@ -277,7 +277,7 @@ export function FaqManagement({ entries, resolvedTickets }: { entries: FaqEntry[
                   <button
                     type="submit"
                     disabled={busyId !== null}
-                    className="focus-ring min-h-9 rounded-md bg-navy px-3 text-sm font-semibold text-white hover:bg-[#163b68] disabled:opacity-60"
+                    className="button-primary focus-ring min-h-9 rounded-md px-3 text-sm font-semibold disabled:opacity-60"
                   >
                     {busyId === String(entry.id) ? "Saving..." : "Save changes"}
                   </button>

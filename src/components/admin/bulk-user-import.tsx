@@ -260,7 +260,7 @@ export function BulkUserImport() {
             </table>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" disabled={busy || readyCount === 0} onClick={() => void runImport(rows, false)} className="focus-ring min-h-10 rounded-md bg-navy px-4 text-sm font-semibold text-white hover:bg-[#163b68] disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" disabled={busy || readyCount === 0} onClick={() => void runImport(rows, false)} className="button-primary focus-ring min-h-10 rounded-md px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50">
               {busy ? "Creating users..." : `Create ${readyCount} users`}
             </button>
             <button type="button" disabled={busy} onClick={reset} className="focus-ring min-h-10 rounded-md border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
@@ -305,7 +305,7 @@ export function BulkUserImport() {
                 {busy ? "Retrying..." : "Retry failed"}
               </button>
             )}
-            <button type="button" disabled={busy} onClick={reset} className="focus-ring min-h-10 rounded-md bg-navy px-4 text-sm font-semibold text-white hover:bg-[#163b68] disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={reset} className="button-primary focus-ring min-h-10 rounded-md px-4 text-sm font-semibold disabled:opacity-50">
               Import another file
             </button>
             {progress && <span role="status" aria-live="polite" className="text-sm text-slate-700">{progress}</span>}

@@ -51,7 +51,7 @@ export function AssetManagement({ assets, users, departments, maxOpenTickets, re
       {editing && <button type="button" onClick={() => setEditing(null)} className="min-h-10 rounded-lg border border-slate-200 px-4 text-sm">Cancel edit</button>}
     </form>
     {showAutomationSettings && <form action={saveConfig} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2 xl:grid-cols-4">
-      <h2 className="w-full text-lg font-bold text-navy">Automation settings</h2>
+      <h2 className="w-full text-lg font-bold text-navy sm:col-span-2 xl:col-span-4">Automation settings</h2>
       <label className="grid gap-1 text-sm">Maximum open tickets per agent<input name="max_open_tickets" type="number" min={1} max={1000} defaultValue={maxOpenTickets} className="min-h-10 rounded-lg border border-slate-200 px-3" /></label>
       <label className="grid gap-1 text-sm">Repeat issue review threshold<input name="repeat_threshold" type="number" min={2} max={100} defaultValue={repeatThreshold} className="min-h-10 rounded-lg border border-slate-200 px-3" /></label>
       <label className="grid gap-1 text-sm">Repeat issue matching window (days)<input name="repeat_match_window_days" type="number" min={1} max={365} defaultValue={repeatMatchWindowDays} className="min-h-10 rounded-lg border border-slate-200 px-3" /></label>

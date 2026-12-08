@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addBusinessDays, addBusinessSeconds, calculateTicketPriority, formatDateTime, formatTicketCount, getTicketResolutionDueLabel, getTicketSlaIndicators } from "./utils";
+import { addBusinessDays, addBusinessSeconds, calculateTicketPriority, formatDateTime, formatRelativeTime, formatTicketCount, getTicketResolutionDueLabel, getTicketSlaIndicators } from "./utils";
 
 describe("ticket timestamp formatting", () => {
   it("displays UTC timestamps in the app timezone and labels that timezone", () => {
@@ -7,6 +7,22 @@ describe("ticket timestamp formatting", () => {
     expect(formatted).toContain("Nov 10, 2026");
     expect(formatted).toContain("4:38 PM");
     expect(formatted).toContain("GMT+8");
+  });
+});
+
+describe("relative timestamp formatting", () => {
+  const now = Date.parse("2026-11-15T12:00:00.000Z");
+
+  it("formats recent timestamps as just now, minutes, hours, and days", () => {
+    expect(formatRelativeTime("2026-11-15T11:59:30.000Z", now)).toBe("just now");
+    expect(formatRelativeTime("2026-11-15T11:50:00.000Z", now)).toBe("10 minutes ago");
+    expect(formatRelativeTime("2026-11-15T09:00:00.000Z", now)).toBe("3 hours ago");
+    expect(formatRelativeTime("2026-11-10T12:00:00.000Z", now)).toBe("5 days ago");
+  });
+
+  it("falls back to the short date after 30 days and handles invalid values", () => {
+    expect(formatRelativeTime("2026-10-15T12:00:00.000Z", now)).toBe("Oct 15, 2026");
+    expect(formatRelativeTime("invalid", now)).toBe("Not set");
   });
 });
 

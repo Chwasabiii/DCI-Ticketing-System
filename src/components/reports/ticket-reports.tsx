@@ -11,7 +11,7 @@ function elapsedHours(start?: string | null, end?: string | null) {
 function Distribution({ title, values }: { title: string; values: Array<[string, number]> }) {
   const max = Math.max(1, ...values.map(([, count]) => count));
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_4px_18px_rgba(20,40,75,0.035)]">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
       <h3 className="font-bold text-navy">Tickets by {title}</h3>
       {values.length === 0 ? <p className="mt-4 text-sm text-slate-500">No ticket data yet.</p> : (
         <ul className="mt-4 space-y-3">
